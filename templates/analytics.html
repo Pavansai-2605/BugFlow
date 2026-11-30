@@ -1,0 +1,1172 @@
+
+{% extends "layout.html" %}
+
+{% block content %}
+
+<style>
+
+    .analytics-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .analytics-filters {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .analytics-filters select {
+        width: auto;
+        min-width: 165px;
+    }
+
+    .analytics-grid-top {
+        display: grid;
+        grid-template-columns: minmax(260px, .85fr) minmax(0, 1.5fr);
+        gap: 16px;
+        margin-bottom: 17px;
+    }
+
+    .analytics-grid-bottom {
+        display: grid;
+        grid-template-columns: 1.05fr .95fr 1fr;
+        gap: 16px;
+        margin-bottom: 17px;
+    }
+
+    .analytics-panel {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .analytics-panel-body {
+        padding: 18px;
+    }
+
+    .analytics-status-layout {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        min-height: 240px;
+        flex-wrap: wrap;
+    }
+
+    .analytics-donut-wrap {
+        width: 190px;
+        height: 215px;
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .analytics-chart-area {
+        position: relative;
+        height: 245px;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .analytics-chart-area.tall {
+        height: 285px;
+    }
+
+    .analytics-chart-area.modules {
+        height: 300px;
+    }
+
+    .analytics-status-legend {
+        flex: 1;
+        min-width: 125px;
+        display: grid;
+        gap: 13px;
+    }
+
+    .analytics-legend-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text);
+    }
+
+    .analytics-legend-dot {
+        width: 10px;
+        height: 10px;
+        flex-shrink: 0;
+        border-radius: 50%;
+    }
+
+    .analytics-legend-row strong {
+        margin-left: auto;
+        color: var(--navy2);
+    }
+
+    .analytics-metric-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+    }
+
+    .analytics-metric-row:last-child {
+        border-bottom: 0;
+    }
+
+    .analytics-metric-label {
+        color: var(--muted);
+    }
+
+    .analytics-metric-value {
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--navy2);
+        text-align: right;
+    }
+
+    .analytics-quality-box {
+        background: linear-gradient(135deg, var(--role-soft), #fff);
+        border: 1px solid var(--role-border);
+        border-radius: 10px;
+        padding: 17px;
+        min-height: 145px;
+    }
+
+    .analytics-quality-box h3 {
+        font-size: 15px;
+        color: var(--navy2);
+        margin-bottom: 9px;
+    }
+
+    .analytics-quality-box p {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+    }
+
+    .analytics-quality-value {
+        margin-top: 13px;
+        color: var(--blue);
+        font-size: 23px;
+        font-weight: 850;
+    }
+
+    .analytics-insight {
+        margin-top: 15px;
+        padding: 12px;
+        background: var(--role-soft);
+        border: 1px solid var(--role-border);
+        border-radius: 9px;
+        color: var(--navy2);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .analytics-table-panel {
+        margin-bottom: 15px;
+    }
+
+    .analytics-export {
+        display: flex;
+        justify-content: flex-end;
+        margin: 17px 0 5px;
+    }
+
+    .analytics-filter-label {
+        font-size: 12px;
+        font-weight: 750;
+        color: var(--muted);
+        margin-right: 3px;
+    }
+
+    .analytics-error {
+        margin-bottom: 16px;
+    }
+
+    .analytics-empty {
+        text-align: center;
+        padding: 24px;
+        color: var(--muted);
+    }
+
+    @media (max-width: 1050px) {
+        .analytics-grid-top {
+            grid-template-columns: 1fr;
+        }
+
+        .analytics-grid-bottom {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 650px) {
+        .analytics-grid-bottom {
+            grid-template-columns: 1fr;
+        }
+
+        .analytics-filters {
+            width: 100%;
+        }
+
+        .analytics-filters select {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .analytics-status-layout {
+            flex-direction: column;
+        }
+    }
+
+    @media print {
+        .analytics-toolbar,
+        .analytics-export {
+            display: none !important;
+        }
+
+        .analytics-grid-top,
+        .analytics-grid-bottom,
+        .analytics-panel,
+        .stat-card {
+            break-inside: avoid;
+        }
+    }
+</style>
+
+
+<div class="page-heading">
+    <div>
+        <h1>Project Analytics</h1>
+        <p>Monitor project performance and software quality.</p>
+    </div>
+
+    <span class="pill" id="analyticsRoleBadge">
+        Loading role...
+    </span>
+</div>
+
+
+<div class="analytics-toolbar">
+
+    <div>
+        <strong id="analyticsUserTitle">Analytics Overview</strong>
+        <p class="muted" style="margin-top:5px;">
+            Data is limited to the issues you are authorized to view.
+        </p>
+    </div>
+
+    <div class="analytics-filters">
+
+        <label class="analytics-filter-label" for="analyticsProject">
+            Project
+        </label>
+
+        <select id="analyticsProject">
+            <option value="">All accessible projects</option>
+        </select>
+
+        <label class="analytics-filter-label" for="analyticsMonths">
+            Period
+        </label>
+
+        <select id="analyticsMonths">
+            <option value="5">Last 5 months</option>
+            <option value="6">Last 6 months</option>
+            <option value="12">Last 12 months</option>
+            <option value="24">Last 24 months</option>
+        </select>
+
+    </div>
+</div>
+
+<div
+    id="analyticsMessage"
+    class="message error analytics-error"
+    hidden>
+</div>
+
+
+<section class="stats-grid analytics-stats">
+
+    <article class="stat-card blue">
+        <div class="stat-top">
+            <span>Total Issues</span>
+            <span class="stat-icon">▤</span>
+        </div>
+        <strong class="stat-value" id="analyticsTotal">—</strong>
+    </article>
+
+    <article class="stat-card red">
+        <div class="stat-top">
+            <span>Open Issues</span>
+            <span class="stat-icon">○</span>
+        </div>
+        <strong class="stat-value" id="analyticsOpen">—</strong>
+    </article>
+
+    <article class="stat-card amber">
+        <div class="stat-top">
+            <span>In Progress</span>
+            <span class="stat-icon">◷</span>
+        </div>
+        <strong class="stat-value" id="analyticsProgress">—</strong>
+    </article>
+
+    <article class="stat-card green">
+        <div class="stat-top">
+            <span>Resolved Issues</span>
+            <span class="stat-icon">✓</span>
+        </div>
+        <strong class="stat-value" id="analyticsResolved">—</strong>
+    </article>
+
+</section>
+
+
+<section class="analytics-grid-top">
+
+    <div class="panel analytics-panel">
+
+        <div class="panel-heading">
+            <h2>Issue Status Distribution</h2>
+        </div>
+
+        <div class="analytics-panel-body">
+            <div class="analytics-status-layout">
+
+                <div class="analytics-donut-wrap">
+                    <canvas id="analyticsStatusChart"></canvas>
+                </div>
+
+                <div
+                    class="analytics-status-legend"
+                    id="analyticsStatusLegend">
+                    <div class="analytics-empty">Loading...</div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <div class="panel analytics-panel">
+
+        <div class="panel-heading">
+            <h2>Monthly Defect Trend</h2>
+        </div>
+
+        <div class="analytics-panel-body">
+            <div class="analytics-chart-area">
+                <canvas id="analyticsTrendChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="analytics-grid-bottom">
+
+    <div class="panel analytics-panel">
+
+        <div class="panel-heading">
+            <h2>Severity-wise Issues</h2>
+        </div>
+
+        <div class="analytics-panel-body">
+            <div class="analytics-chart-area">
+                <canvas id="analyticsSeverityChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="panel analytics-panel">
+
+        <div class="panel-heading">
+            <h2>Key Metrics</h2>
+        </div>
+
+        <div class="analytics-panel-body">
+
+            <div class="analytics-metric-row">
+                <span class="analytics-metric-label">
+                    Average Resolution Time
+                </span>
+                <strong
+                    class="analytics-metric-value"
+                    id="analyticsResolutionTime">—</strong>
+            </div>
+
+            <div class="analytics-metric-row">
+                <span class="analytics-metric-label">
+                    Resolution Rate
+                </span>
+                <strong
+                    class="analytics-metric-value"
+                    id="analyticsResolutionRate">—</strong>
+            </div>
+
+            <div class="analytics-metric-row">
+                <span class="analytics-metric-label">
+                    Defect Density
+                </span>
+                <strong
+                    class="analytics-metric-value"
+                    id="analyticsDefectDensity">—</strong>
+            </div>
+
+            <div class="analytics-metric-row">
+                <span class="analytics-metric-label">
+                    Pending Issues
+                </span>
+                <strong
+                    class="analytics-metric-value"
+                    id="analyticsPending">—</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="panel analytics-panel">
+
+        <div class="panel-heading">
+            <h2>Project Quality Insights</h2>
+        </div>
+
+        <div class="analytics-panel-body">
+
+            <div class="analytics-quality-box">
+
+                <h3 id="analyticsQualityHeading">
+                    Quality Overview
+                </h3>
+
+                <p id="analyticsQualityDescription">
+                    Loading project quality information...
+                </p>
+
+                <div
+                    class="analytics-quality-value"
+                    id="analyticsQualityValue">—</div>
+
+            </div>
+
+            <div class="analytics-insight" id="analyticsTrendInsight">
+                Loading defect trend...
+            </div>
+
+            <div class="analytics-insight" id="analyticsTopModule">
+                Loading module information...
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<section class="panel analytics-panel analytics-table-panel">
+
+    <div class="panel-heading">
+        <h2>Module-wise Defect Analysis</h2>
+    </div>
+
+    <div class="analytics-panel-body">
+        <div class="analytics-chart-area modules">
+            <canvas id="analyticsModuleChart"></canvas>
+        </div>
+    </div>
+
+</section>
+
+<section class="panel analytics-panel analytics-table-panel">
+
+    <div class="panel-heading">
+        <h2>Project Quality Report</h2>
+    </div>
+
+    <div class="table-wrap">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Project</th>
+                    <th>Software Size (KLOC)</th>
+                    <th>Defects</th>
+                    <th>Defect Density</th>
+                </tr>
+            </thead>
+
+            <tbody id="analyticsQualityRows">
+                <tr>
+                    <td colspan="4" class="empty">
+                        Loading project quality...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+</section>
+
+<div class="analytics-export">
+    <button
+        type="button"
+        class="btn"
+        id="analyticsExportButton">
+        ↓ Export Report (PDF)
+    </button>
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+(function () {
+
+    "use strict";
+
+    let statusChart = null;
+    let trendChart = null;
+    let severityChart = null;
+    let moduleChart = null;
+
+    let projectsLoaded = false;
+
+    const statusColors = {
+        "Open": "#df5059",
+        "In Progress": "#d99a28",
+        "Testing": "#8a70cb",
+        "Resolved": "#23986a",
+        "Closed": "#168b78"
+    };
+
+    const severityColors = {
+        "Critical": "#df5059",
+        "High": "#eea02d",
+        "Medium": "#4389df",
+        "Low": "#23986a",
+        "Unknown": "#9aa7b8"
+    };
+
+    const messageBox =
+        document.getElementById("analyticsMessage");
+
+
+    function setText(id, value) {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value ?? "—";
+        }
+    }
+
+    function showError(message) {
+        messageBox.textContent = message;
+        messageBox.hidden = false;
+    }
+
+    function hideError() {
+        messageBox.hidden = true;
+        messageBox.textContent = "";
+    }
+
+
+    function renderProjectOptions(projects) {
+
+        if (projectsLoaded) {
+            return;
+        }
+
+        const select =
+            document.getElementById("analyticsProject");
+
+        select.replaceChildren();
+
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = "All accessible projects";
+
+        select.appendChild(allOption);
+
+        for (const project of projects) {
+
+            const option = document.createElement("option");
+
+            option.value = project.project_id;
+            option.textContent = project.project_name;
+
+            select.appendChild(option);
+        }
+
+        projectsLoaded = true;
+    }
+
+
+    function renderSummary(data) {
+
+        const summary = data.summary;
+        const metrics = data.quality_metrics;
+
+        setText("analyticsTotal", summary.total_issues);
+        setText("analyticsOpen", summary.open_issues);
+
+        setText(
+            "analyticsProgress",
+            summary.in_progress_issues
+        );
+
+        setText(
+            "analyticsResolved",
+            summary.resolved_issues
+        );
+
+        setText(
+            "analyticsPending",
+            summary.pending_issues
+        );
+
+        setText(
+            "analyticsResolutionTime",
+            metrics.average_resolution_days === null
+                ? "N/A"
+                : metrics.average_resolution_days + " days"
+        );
+
+        setText(
+            "analyticsResolutionRate",
+            metrics.resolution_rate + "%"
+        );
+
+        setText(
+            "analyticsDefectDensity",
+            metrics.defect_density === null
+                ? "N/A"
+                : metrics.defect_density + " / KLOC"
+        );
+
+        const user = data.current_user;
+
+        setText("analyticsRoleBadge", user.role);
+
+        setText(
+            "analyticsUserTitle",
+            user.name + "'s Analytics Overview"
+        );
+
+        if (metrics.defect_density === null) {
+
+            setText(
+                "analyticsQualityHeading",
+                "Software size not available"
+            );
+
+            setText(
+                "analyticsQualityDescription",
+                "Enter a measured software size in KLOC for the accessible project to calculate defect density."
+            );
+
+            setText(
+                "analyticsQualityValue",
+                "Not available"
+            );
+
+        } else {
+
+            setText(
+                "analyticsQualityHeading",
+                "Defect Density"
+            );
+
+            setText(
+                "analyticsQualityDescription",
+                "Calculated using reported bugs and measured software size."
+            );
+
+            setText(
+                "analyticsQualityValue",
+                metrics.defect_density + " defects / KLOC"
+            );
+        }
+
+        const direction = data.trend_direction;
+
+        let directionText = "Not enough monthly data to determine a trend.";
+
+        if (direction === "increasing") {
+            directionText =
+                "Reported defects increased compared with the previous month.";
+        } else if (direction === "decreasing") {
+            directionText =
+                "Reported defects decreased compared with the previous month.";
+        } else if (direction === "unchanged") {
+            directionText =
+                "Reported defects remained unchanged compared with the previous month.";
+        }
+
+        setText("analyticsTrendInsight", directionText);
+    }
+
+    const centerTextPlugin = {
+        id: "analyticsCenterText",
+
+        afterDraw(chart) {
+
+            const { ctx, chartArea } = chart;
+
+            if (!chartArea) {
+                return;
+            }
+
+            const values = chart.data.datasets[0].data;
+
+            const total = values.reduce(
+                (sum, value) => sum + Number(value || 0),
+                0
+            );
+
+            const x = (chartArea.left + chartArea.right) / 2;
+            const y = (chartArea.top + chartArea.bottom) / 2;
+
+            ctx.save();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.fillStyle = "#203149";
+            ctx.font = "bold 25px Segoe UI";
+            ctx.fillText(total, x, y - 8);
+
+            ctx.fillStyle = "#71839a";
+            ctx.font = "12px Segoe UI";
+            ctx.fillText("Total", x, y + 14);
+
+            ctx.restore();
+        }
+    };
+
+    function renderStatusChart(data) {
+
+        const labels = data.status_counts.map(
+            item => item.status
+        );
+
+        const values = data.status_counts.map(
+            item => item.count
+        );
+
+        const colors = labels.map(
+            label => statusColors[label] || "#9aa7b8"
+        );
+
+        if (statusChart) {
+            statusChart.destroy();
+        }
+
+        statusChart = new Chart(
+            document.getElementById("analyticsStatusChart"),
+            {
+                type: "doughnut",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [{
+                        data: values,
+                        backgroundColor: colors,
+                        borderWidth: 0,
+                        hoverOffset: 5
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: "69%",
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                },
+
+                plugins: [centerTextPlugin]
+            }
+        );
+
+        const legend =
+            document.getElementById("analyticsStatusLegend");
+
+        legend.replaceChildren();
+
+        for (const item of data.status_counts) {
+
+            const row = document.createElement("div");
+            row.className = "analytics-legend-row";
+
+            const dot = document.createElement("span");
+            dot.className = "analytics-legend-dot";
+            dot.style.background =
+                statusColors[item.status] || "#9aa7b8";
+
+            const label = document.createElement("span");
+            label.textContent = item.status;
+
+            const value = document.createElement("strong");
+            value.textContent = item.count;
+
+            row.append(dot, label, value);
+            legend.appendChild(row);
+        }
+    }
+
+
+
+    function renderTrendChart(data) {
+
+        const labels = data.monthly_trend.map(item => {
+
+            const parts = item.month.split("-");
+
+            return new Date(
+                Number(parts[0]),
+                Number(parts[1]) - 1,
+                1
+            ).toLocaleDateString("en-IN", {
+                month: "short",
+                year: "2-digit"
+            });
+        });
+
+        const reported = data.monthly_trend.map(
+            item => item.reported
+        );
+
+        const resolved = data.monthly_trend.map(
+            item => item.resolved
+        );
+
+        if (trendChart) {
+            trendChart.destroy();
+        }
+
+        trendChart = new Chart(
+            document.getElementById("analyticsTrendChart"),
+            {
+                type: "line",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [
+                        {
+                            label: "Reported Bugs",
+                            data: reported,
+                            borderColor: "#2878e8",
+                            backgroundColor: "rgba(40,120,232,.10)",
+                            fill: true,
+                            tension: .35,
+                            borderWidth: 2,
+                            pointRadius: 4
+                        },
+                        {
+                            label: "Resolved Bugs",
+                            data: resolved,
+                            borderColor: "#23986a",
+                            backgroundColor: "rgba(35,152,106,.08)",
+                            fill: false,
+                            tension: .35,
+                            borderWidth: 2,
+                            pointRadius: 4
+                        }
+                    ]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: {
+                            position: "top",
+                            labels: {
+                                usePointStyle: true,
+                                boxWidth: 7,
+                                font: { size: 11 }
+                            }
+                        }
+                    },
+
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 }
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+
+    function renderSeverityChart(data) {
+
+        const labels = data.severity_counts.map(
+            item => item.severity
+        );
+
+        const values = data.severity_counts.map(
+            item => item.count
+        );
+
+        const colors = labels.map(
+            label => severityColors[label] || "#9aa7b8"
+        );
+
+        if (severityChart) {
+            severityChart.destroy();
+        }
+
+        severityChart = new Chart(
+            document.getElementById("analyticsSeverityChart"),
+            {
+                type: "bar",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [{
+                        label: "Issues",
+                        data: values,
+                        backgroundColor: colors,
+                        borderRadius: 5,
+                        maxBarThickness: 40
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: { display: false }
+                    },
+
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 }
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+
+    function renderModuleChart(data) {
+
+        const modules = data.module_defects.slice(0, 10);
+
+        const labels = modules.map(
+            item => item.module
+        );
+
+        const values = modules.map(
+            item => item.defects
+        );
+
+        if (moduleChart) {
+            moduleChart.destroy();
+        }
+
+        moduleChart = new Chart(
+            document.getElementById("analyticsModuleChart"),
+            {
+                type: "bar",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [{
+                        label: "Defects",
+                        data: values,
+                        backgroundColor: "#3986cf",
+                        borderRadius: 5
+                    }]
+                },
+
+                options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: { display: false }
+                    },
+
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 }
+                        }
+                    }
+                }
+            }
+        );
+
+        if (modules.length) {
+            setText(
+                "analyticsTopModule",
+                "Most affected module: " +
+                modules[0].module +
+                " (" + modules[0].defects + " defects)"
+            );
+        } else {
+            setText(
+                "analyticsTopModule",
+                "No bug records found for module analysis."
+            );
+        }
+    }
+
+
+
+    function renderQualityTable(data) {
+
+        const tbody =
+            document.getElementById("analyticsQualityRows");
+
+        tbody.replaceChildren();
+
+        if (!data.project_quality.length) {
+
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 4;
+            cell.className = "empty";
+            cell.textContent = "No accessible project quality data.";
+
+            row.appendChild(cell);
+            tbody.appendChild(row);
+
+            return;
+        }
+
+        for (const project of data.project_quality) {
+
+            const row = document.createElement("tr");
+
+            const values = [
+                project.project_name,
+
+                project.size_kloc === null
+                    ? "Not entered"
+                    : project.size_kloc,
+
+                project.defects,
+
+                project.defect_density === null
+                    ? "Not available"
+                    : project.defect_density + " / KLOC"
+            ];
+
+            for (const value of values) {
+
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            }
+
+            tbody.appendChild(row);
+        }
+    }
+
+    async function loadAnalytics() {
+
+        hideError();
+
+        const projectId =
+            document.getElementById("analyticsProject").value;
+
+        const months =
+            document.getElementById("analyticsMonths").value;
+
+        const params = new URLSearchParams();
+
+        params.set("months", months);
+
+        if (projectId) {
+            params.set("project_id", projectId);
+        }
+
+        try {
+
+            const data = await window.apiFetch(
+                "/api/analytics/dashboard?" + params.toString()
+            );
+
+            renderProjectOptions(data.available_projects);
+
+            renderSummary(data);
+            renderStatusChart(data);
+            renderTrendChart(data);
+            renderSeverityChart(data);
+            renderModuleChart(data);
+            renderQualityTable(data);
+
+        } catch (error) {
+
+            console.error("Analytics loading error:", error);
+
+            showError(error.message || "Could not load analytics.");
+        }
+    }
+
+
+
+    document
+        .getElementById("analyticsProject")
+        .addEventListener("change", loadAnalytics);
+
+    document
+        .getElementById("analyticsMonths")
+        .addEventListener("change", loadAnalytics);
+
+
+    document
+        .getElementById("analyticsExportButton")
+        .addEventListener("click", () => {
+            window.print();
+        });
+
+    window.bugflowReady.then(user => {
+
+        if (!user) {
+            return;
+        }
+
+        loadAnalytics();
+    });
+
+})();
+</script>
+
+{% endblock %}

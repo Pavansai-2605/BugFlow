@@ -1,0 +1,1197 @@
+
+{% extends "layout.html" %}
+{% block content %}
+
+<style>
+
+
+#dashboardChartsGrid.admin-analytics-grid {
+    grid-template-columns:
+        minmax(230px, .85fr)
+        minmax(240px, .9fr)
+        minmax(330px, 1.45fr);
+    align-items: stretch;
+    gap: 15px;
+}
+
+.admin-chart-panel,
+.admin-quality-panel,
+.admin-project-panel {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.admin-chart-content {
+    padding: 16px;
+}
+
+.admin-chart-area {
+    position: relative;
+    width: 100%;
+    height: 225px;
+}
+
+.admin-quality-grid {
+    display: grid;
+    grid-template-columns:
+        minmax(220px, .95fr)
+        minmax(260px, 1.05fr)
+        minmax(280px, 1.2fr);
+    gap: 15px;
+    margin-top: 16px;
+    align-items: stretch;
+}
+
+.admin-quality-body {
+    padding: 12px 17px;
+}
+
+.admin-metric {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+}
+
+.admin-metric:last-child {
+    border-bottom: none;
+}
+
+.admin-metric span {
+    color: var(--muted);
+}
+
+.admin-metric strong {
+    color: var(--navy2);
+    font-size: 15px;
+    text-align: right;
+}
+
+.admin-small-table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+}
+
+.admin-small-table th,
+.admin-small-table td {
+    padding: 11px 10px;
+    font-size: 12px;
+}
+
+.admin-activity-list {
+    display: grid;
+    gap: 0;
+    padding: 5px 14px;
+}
+
+.admin-activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.admin-activity-item:last-child {
+    border-bottom: none;
+}
+
+.admin-activity-icon {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--role-soft);
+    color: var(--blue);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.admin-activity-details {
+    min-width: 0;
+    flex: 1;
+}
+
+.admin-activity-details strong {
+    display: block;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--navy2);
+    overflow-wrap: anywhere;
+}
+
+.admin-activity-details small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.admin-activity-tag {
+    flex-shrink: 0;
+    padding: 4px 7px;
+    border-radius: 20px;
+    background: var(--role-soft);
+    color: var(--navy2);
+    font-size: 10px;
+    font-weight: 750;
+}
+
+.admin-project-panel {
+    margin-top: 16px;
+}
+
+#adminRecentIssuesHost {
+    margin-top: 16px;
+}
+
+#adminRecentIssuesHost > #recentIssuesPanel {
+    width: 100%;
+}
+
+
+.admin-quality-grid[hidden],
+.admin-chart-panel[hidden],
+.admin-project-panel[hidden],
+#adminRecentIssuesHost[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 1200px) {
+    #dashboardChartsGrid.admin-analytics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-quality-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #adminTrendPanel {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 750px) {
+    #dashboardChartsGrid.admin-analytics-grid,
+    .admin-quality-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #adminTrendPanel {
+        grid-column: auto;
+    }
+
+    .admin-chart-area {
+        height: 215px;
+    }
+}
+
+@media print {
+    #dashboardChartsGrid,
+    .admin-quality-grid,
+    .admin-project-panel,
+    #adminRecentIssuesHost {
+        break-inside: avoid;
+    }
+
+    .admin-quality-grid {
+        display: grid !important;
+    }
+}
+</style>
+
+
+<div class="page-heading">
+    <div>
+        <h1 id="dashboardHeading">Dashboard</h1>
+        <p id="dashboardSubtitle">Your issue tracking overview.</p>
+    </div>
+    <span id="roleBadge" class="pill">Loading role...</span>
+</div>
+
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card blue">
+        <div class="stat-top">Loading summary...</div>
+    </div>
+</div>
+
+<div class="dashboard-bottom-grid" id="dashboardChartsGrid">
+
+    <section class="panel chart-panel" id="adminStatusPanel" hidden>
+
+        <div class="panel-heading">
+            <h2>Issue Status Distribution</h2>
+        </div>
+
+        <div class="chart-content">
+
+            <div class="status-donut"
+                 id="statusDonut"
+                 role="img"
+                 aria-label="Issue status distribution">
+
+                <div class="donut-center">
+                    <strong id="donutTotal">0</strong>
+                    <span>Tracked Issues</span>
+                </div>
+
+            </div>
+
+            <div class="chart-legend" id="statusLegend"></div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel admin-chart-panel"
+             id="adminSeverityPanel"
+             hidden>
+
+        <div class="panel-heading">
+            <h2>Severity-wise Issues</h2>
+        </div>
+
+        <div class="admin-chart-content">
+            <div class="admin-chart-area">
+                <canvas id="adminSeverityChart"></canvas>
+            </div>
+        </div>
+
+    </section>
+
+
+    <section class="panel admin-chart-panel"
+             id="adminTrendPanel"
+             hidden>
+
+        <div class="panel-heading">
+            <h2>Monthly Defect Trend</h2>
+        </div>
+
+        <div class="admin-chart-content">
+            <div class="admin-chart-area">
+                <canvas id="adminTrendChart"></canvas>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="panel" id="recentIssuesPanel">
+
+        <div class="panel-heading">
+            <h2 id="recentHeading">Recent Issues</h2>
+            <span id="recentCount">Loading...</span>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+
+                <colgroup>
+                    <col style="width: 95px">
+                    <col style="width: 31%">
+                    <col style="width: 14%">
+                    <col style="width: 14%">
+                    <col style="width: 12%">
+                    <col style="width: 19%">
+                </colgroup>
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Title</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Assigned To</th>
+                    </tr>
+                </thead>
+
+                <tbody id="recentRows">
+                    <tr>
+                        <td colspan="6" class="empty">
+                            Loading issues...
+                        </td>
+                    </tr>
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+</div>
+
+
+<section class="admin-quality-grid" id="adminQualityGrid" hidden>
+
+    <section class="panel admin-quality-panel">
+
+        <div class="panel-heading">
+            <h2>Project Quality Metrics</h2>
+        </div>
+
+        <div class="admin-quality-body">
+
+            <div class="admin-metric">
+                <span>⏱ Average Resolution Time</span>
+                <strong id="adminAvgResolution">—</strong>
+            </div>
+
+            <div class="admin-metric">
+                <span>✓ Resolution Rate</span>
+                <strong id="adminResolutionRate">—</strong>
+            </div>
+
+            <div class="admin-metric">
+                <span>🐞 Defect Density</span>
+                <strong id="adminDefectDensity">—</strong>
+            </div>
+
+            <div class="admin-metric">
+                <span>◷ Pending Issues</span>
+                <strong id="adminPendingIssues">—</strong>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel admin-quality-panel">
+
+        <div class="panel-heading">
+            <h2>Top Modules by Defects</h2>
+        </div>
+
+        <div class="table-wrap">
+
+            <table class="admin-small-table">
+
+                <thead>
+                    <tr>
+                        <th>Module</th>
+                        <th>Total Issues</th>
+                        <th>% Share</th>
+                    </tr>
+                </thead>
+
+                <tbody id="adminModuleRows">
+                    <tr>
+                        <td colspan="3" class="empty">
+                            Loading modules...
+                        </td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <section class="panel admin-quality-panel">
+
+        <div class="panel-heading">
+            <h2>Recent Activity</h2>
+        </div>
+
+        <div class="admin-activity-list" id="adminActivityList">
+            <p class="empty">Loading activities...</p>
+        </div>
+
+    </section>
+
+</section>
+
+
+
+<section class="panel admin-project-panel" id="adminProjectQualityPanel" hidden>
+
+    <div class="panel-heading">
+        <h2>Project Performance Overview</h2>
+    </div>
+
+    <div class="table-wrap">
+
+        <table class="admin-small-table">
+
+            <thead>
+                <tr>
+                    <th>Project</th>
+                    <th>Software Size (KLOC)</th>
+                    <th>Defects</th>
+                    <th>Defect Density</th>
+                </tr>
+            </thead>
+
+            <tbody id="adminProjectRows">
+                <tr>
+                    <td colspan="4" class="empty">
+                        Loading project statistics...
+                    </td>
+                </tr>
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+<div id="adminRecentIssuesHost" hidden></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+
+function renderStatusDonut(breakdown, includeAllStatuses = false) {
+
+    const panel = document.getElementById("adminStatusPanel");
+
+    if (!panel || !breakdown) {
+        console.error("Donut chart data is missing:", breakdown);
+        return;
+    }
+
+    panel.hidden = false;
+
+    // First create the normal three status categories.
+    const statuses = [
+        {
+            label: "Open",
+            value: Number(breakdown.open) || 0,
+            color: "#df5059"
+        },
+        {
+            label: "In Progress",
+            value: Number(breakdown.in_progress) || 0,
+            color: "#d99a28"
+        },
+        {
+            label: "Resolved",
+            value: Number(breakdown.resolved) || 0,
+            color: "#23986a"
+        }
+    ];
+
+    if (includeAllStatuses) {
+        statuses.push(
+            {
+                label: "Testing",
+                value: Number(breakdown.testing) || 0,
+                color: "#8b70cd"
+            },
+            {
+                label: "Closed",
+                value: Number(breakdown.closed) || 0,
+                color: "#168b78"
+            }
+        );
+    }
+
+    const total = statuses.reduce(
+        (sum, item) => sum + item.value,
+        0
+    );
+
+    document.getElementById("donutTotal").textContent = total;
+
+    const donut = document.getElementById("statusDonut");
+
+    if (total === 0) {
+        donut.style.background =
+            "conic-gradient(#e4e9f1 0% 100%)";
+    } else {
+
+        let currentPercent = 0;
+
+        const slices = statuses.map(item => {
+            const start = currentPercent;
+
+            currentPercent += (item.value / total) * 100;
+
+            return `${item.color} ${start}% ${currentPercent}%`;
+        });
+
+        donut.style.background =
+            `conic-gradient(${slices.join(", ")})`;
+    }
+
+    const legend = document.getElementById("statusLegend");
+    legend.replaceChildren();
+
+    for (const item of statuses) {
+
+        const row = document.createElement("div");
+        row.className = "legend-row";
+
+        const dot = document.createElement("span");
+        dot.className = "legend-dot";
+        dot.style.background = item.color;
+
+        const label = document.createElement("span");
+        label.textContent = item.label;
+
+        const value = document.createElement("strong");
+        value.className = "legend-value";
+        value.textContent = item.value;
+
+        row.append(dot, label, value);
+        legend.appendChild(row);
+    }
+}
+
+let adminSeverityChart = null;
+let adminTrendChart = null;
+
+
+
+function renderAdminStats(summary) {
+
+    const stats = [
+        {
+            label: "Total Issues",
+            value: summary.total_issues,
+            tone: "blue"
+        },
+        {
+            label: "Open Issues",
+            value: summary.open_issues,
+            tone: "red"
+        },
+        {
+            label: "In Progress",
+            value: summary.in_progress_issues,
+            tone: "amber"
+        },
+        {
+            label: "Resolved Issues",
+            value: summary.resolved_issues,
+            tone: "green"
+        }
+    ];
+
+    const grid = document.getElementById("statsGrid");
+    grid.replaceChildren();
+
+    const icons = {
+        blue: "▤",
+        red: "○",
+        amber: "◷",
+        green: "✓"
+    };
+
+    for (const stat of stats) {
+
+        const card = document.createElement("article");
+        card.className = `stat-card ${stat.tone}`;
+
+        const top = document.createElement("div");
+        top.className = "stat-top";
+
+        const label = document.createElement("span");
+        label.textContent = stat.label;
+
+        const icon = document.createElement("span");
+        icon.className = "stat-icon";
+        icon.textContent = icons[stat.tone];
+
+        top.append(label, icon);
+
+        const value = document.createElement("strong");
+        value.className = "stat-value";
+        value.textContent = stat.value ?? 0;
+
+        card.append(top, value);
+        grid.appendChild(card);
+    }
+}
+
+function renderAdminSeverity(data) {
+
+    const order = ["Critical", "High", "Medium", "Low"];
+
+    const valuesMap = {};
+
+    data.severity_counts.forEach(item => {
+        valuesMap[item.severity] = Number(item.count) || 0;
+    });
+
+    const values = order.map(
+        severity => valuesMap[severity] || 0
+    );
+
+    const colors = [
+        "#df5059",
+        "#ed9d32",
+        "#4389e5",
+        "#23986a"
+    ];
+
+    if (adminSeverityChart) {
+        adminSeverityChart.destroy();
+    }
+
+    adminSeverityChart = new Chart(
+        document.getElementById("adminSeverityChart"),
+        {
+            type: "bar",
+
+            data: {
+                labels: order,
+
+                datasets: [{
+                    label: "Issues",
+                    data: values,
+                    backgroundColor: colors,
+                    borderRadius: 6,
+                    maxBarThickness: 45
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                }
+            }
+        }
+    );
+}
+
+function renderAdminTrend(data) {
+
+    const rows = data.monthly_trend || [];
+
+    const labels = rows.map(item => {
+
+        const parts = item.month.split("-");
+
+        const date = new Date(
+            Number(parts[0]),
+            Number(parts[1]) - 1,
+            1
+        );
+
+        return date.toLocaleDateString("en-IN", {
+            month: "short",
+            year: "2-digit"
+        });
+    });
+
+    const reported = rows.map(
+        item => Number(item.reported) || 0
+    );
+
+    const resolved = rows.map(
+        item => Number(item.resolved) || 0
+    );
+
+    if (adminTrendChart) {
+        adminTrendChart.destroy();
+    }
+
+    adminTrendChart = new Chart(
+        document.getElementById("adminTrendChart"),
+        {
+            type: "line",
+
+            data: {
+                labels: labels,
+
+                datasets: [
+                    {
+                        label: "Reported Bugs",
+                        data: reported,
+                        borderColor: "#2878eb",
+                        backgroundColor: "rgba(40,120,235,.10)",
+                        fill: true,
+                        tension: .35,
+                        borderWidth: 2,
+                        pointRadius: 4
+                    },
+                    {
+                        label: "Resolved Bugs",
+                        data: resolved,
+                        borderColor: "#23986a",
+                        backgroundColor: "rgba(35,152,106,.08)",
+                        fill: false,
+                        tension: .35,
+                        borderWidth: 2,
+                        pointRadius: 4
+                    }
+                ]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        position: "top",
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 8,
+                            font: {
+                                size: 11
+                            }
+                        }
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                }
+            }
+        }
+    );
+}
+
+function renderAdminQuality(data) {
+
+    const summary = data.summary;
+    const metrics = data.quality_metrics;
+
+    document.getElementById("adminAvgResolution").textContent =
+        metrics.average_resolution_days === null
+            ? "Not available"
+            : metrics.average_resolution_days + " days";
+
+    document.getElementById("adminResolutionRate").textContent =
+        metrics.resolution_rate + "%";
+
+    document.getElementById("adminDefectDensity").textContent =
+        metrics.defect_density === null
+            ? "Not recorded"
+            : metrics.defect_density + " / KLOC";
+
+    document.getElementById("adminPendingIssues").textContent =
+        summary.pending_issues;
+}
+
+
+
+function renderAdminModules(data) {
+
+    const tbody = document.getElementById("adminModuleRows");
+
+    tbody.replaceChildren();
+
+    const modules = data.module_defects || [];
+
+    const total = modules.reduce(
+        (sum, item) => sum + Number(item.defects || 0),
+        0
+    );
+
+    if (modules.length === 0) {
+
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 3;
+        cell.textContent = "No defect records found.";
+
+        row.appendChild(cell);
+        tbody.appendChild(row);
+
+        return;
+    }
+
+    modules.slice(0, 5).forEach(item => {
+
+        const row = document.createElement("tr");
+
+        const percentage = total > 0
+            ? ((item.defects / total) * 100).toFixed(1)
+            : "0.0";
+
+        const moduleCell = document.createElement("td");
+        moduleCell.textContent = item.module;
+
+        const countCell = document.createElement("td");
+        countCell.textContent = item.defects;
+
+        const shareCell = document.createElement("td");
+        shareCell.textContent = percentage + "%";
+
+        row.append(moduleCell, countCell, shareCell);
+        tbody.appendChild(row);
+    });
+}
+
+
+function renderAdminActivity(data) {
+
+    const list = document.getElementById("adminActivityList");
+
+    list.replaceChildren();
+
+    const activities = data.recent_activity || [];
+
+    if (activities.length === 0) {
+
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "No recent activity available.";
+
+        list.appendChild(empty);
+        return;
+    }
+
+    const icons = {
+        status: "✓",
+        assigned: "↗",
+        comment: "●",
+        created: "+",
+        sprint: "▤",
+        attachment: "⌁"
+    };
+
+    activities.forEach(activity => {
+
+        const row = document.createElement("div");
+        row.className = "admin-activity-item";
+
+        const icon = document.createElement("span");
+        icon.className = "admin-activity-icon";
+        icon.textContent =
+            icons[activity.activity_type] || "•";
+
+        const details = document.createElement("div");
+        details.className = "admin-activity-details";
+
+        const title = document.createElement("strong");
+        title.textContent =
+            `${activity.issue_code}: ${activity.description}`;
+
+        const meta = document.createElement("small");
+
+        const date = activity.created_at
+            ? new Date(activity.created_at).toLocaleString()
+            : "Date unavailable";
+
+        meta.textContent =
+            `${activity.actor_name} · ${date}`;
+
+        details.append(title, meta);
+
+        const tag = document.createElement("span");
+        tag.className = "admin-activity-tag";
+        tag.textContent = activity.severity || "Activity";
+
+        row.append(icon, details, tag);
+
+        list.appendChild(row);
+    });
+}
+
+
+function renderAdminProjects(data) {
+
+    const tbody = document.getElementById("adminProjectRows");
+
+    tbody.replaceChildren();
+
+    const projects = data.project_quality || [];
+
+    if (projects.length === 0) {
+
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 4;
+        cell.textContent = "No project records available.";
+
+        row.appendChild(cell);
+        tbody.appendChild(row);
+
+        return;
+    }
+
+    projects.forEach(project => {
+
+        const row = document.createElement("tr");
+
+        const values = [
+            project.project_name,
+
+            project.size_kloc === null
+                ? "Not entered"
+                : project.size_kloc,
+
+            project.defects,
+
+            project.defect_density === null
+                ? "Not available"
+                : project.defect_density + " / KLOC"
+        ];
+
+        values.forEach(value => {
+
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+
+        tbody.appendChild(row);
+    });
+}
+
+
+async function loadAdminDashboardAnalytics() {
+
+    if (typeof Chart === "undefined") {
+        throw new Error(
+            "Chart.js could not load. Check your internet connection."
+        );
+    }
+
+    const data = await apiFetch(
+        "/api/analytics/dashboard?months=6"
+    );
+
+    document.getElementById("adminSeverityPanel").hidden = false;
+    document.getElementById("adminTrendPanel").hidden = false;
+    document.getElementById("adminQualityGrid").hidden = false;
+    document.getElementById("adminProjectQualityPanel").hidden = false;
+
+    const chartsGrid =
+        document.getElementById("dashboardChartsGrid");
+
+    chartsGrid.classList.add("admin-analytics-grid");
+
+    const recentIssues =
+        document.getElementById("recentIssuesPanel");
+
+    const recentHost =
+        document.getElementById("adminRecentIssuesHost");
+
+    recentHost.hidden = false;
+    recentHost.appendChild(recentIssues);
+
+    renderAdminStats(data.summary);
+    renderAdminSeverity(data);
+    renderAdminTrend(data);
+    renderAdminQuality(data);
+    renderAdminModules(data);
+    renderAdminActivity(data);
+    renderAdminProjects(data);
+}
+
+
+window.bugflowReady.then(async user => {
+    if (!user) {
+        return;
+    }
+
+    try {
+        const expectedRole = document.body.dataset.expectedRole;
+
+        if (expectedRole && user.role !== expectedRole) {
+            window.location.replace(user.dashboard_url);
+            return;
+        }
+
+        const data = await apiFetch("/api/dashboard");
+
+        const currentUser = data.user;
+        const stats = data.stats || [];
+        const recentIssues = data.recent_issues || [];
+
+        
+        renderStatusDonut(
+    data.status_breakdown,
+    currentUser.role === "Admin"
+);
+        
+
+        
+        document.getElementById("dashboardHeading").textContent =
+            `${currentUser.role} Dashboard`;
+
+        document.getElementById("dashboardSubtitle").textContent =
+            `Welcome back, ${currentUser.full_name}. Here is your current overview.`;
+
+        document.getElementById("roleBadge").textContent =
+            currentUser.role;
+
+        
+        const grid = document.getElementById("statsGrid");
+        grid.replaceChildren();
+
+        for (const stat of stats) {
+            const card = document.createElement("article");
+            card.className = `stat-card ${stat.tone || "blue"}`;
+
+            const top = document.createElement("div");
+            top.className = "stat-top";
+
+            const label = document.createElement("span");
+            label.textContent = stat.label;
+
+            const icon = document.createElement("span");
+            icon.className = "stat-icon";
+
+            const icons = {
+                blue: "▤",
+                red: "○",
+                amber: "◷",
+                green: "✓"
+            };
+
+            icon.textContent = icons[stat.tone] || "▤";
+
+            top.append(label, icon);
+
+            const value = document.createElement("strong");
+            value.className = "stat-value";
+            value.textContent = stat.value;
+
+            card.append(top, value);
+            grid.appendChild(card);
+        }
+
+        
+        const rows = document.getElementById("recentRows");
+        rows.replaceChildren();
+
+        for (const issue of recentIssues) {
+            const row = document.createElement("tr");
+
+            const idCell = document.createElement("td");
+            idCell.className = "code-id";
+            idCell.textContent =
+                issue.issue_code ||
+                `BUG${String(issue.issue_id).padStart(3, "0")}`;
+
+            row.appendChild(idCell);
+
+            const titleCell = document.createElement("td");
+            titleCell.className = "title-cell";
+
+            const title = document.createElement("span");
+            title.className = "issue-title-text";
+            title.textContent = issue.title || "Untitled issue";
+            title.title = issue.title || "Untitled issue";
+
+            titleCell.appendChild(title);
+            row.appendChild(titleCell);
+
+            function addCell(value) {
+                const cell = document.createElement("td");
+                cell.textContent = value ?? "—";
+                row.appendChild(cell);
+                return cell;
+            }
+
+            addCell(issue.issue_type);
+
+            const statusCell = addCell("");
+            const status = document.createElement("span");
+
+            status.className = "pill " +
+                String(issue.status || "")
+                    .toLowerCase()
+                    .replace(/\s+/g, "-");
+
+            status.textContent = issue.status || "Unknown";
+            statusCell.appendChild(status);
+
+            const priorityCell = addCell("");
+            const priority = document.createElement("span");
+
+            priority.className =
+                `priority-${String(issue.priority || "").toLowerCase()}`;
+
+            priority.textContent = issue.priority || "—";
+            priorityCell.appendChild(priority);
+
+            addCell(issue.assigned_to_name || "Unassigned");
+
+            rows.appendChild(row);
+        }
+
+        if (recentIssues.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 6;
+            cell.className = "empty";
+            cell.textContent = "No issues found for your account.";
+
+            row.appendChild(cell);
+            rows.appendChild(row);
+        }
+
+        document.getElementById("recentCount").textContent =
+            `${recentIssues.length} issues shown`;
+            
+
+if (currentUser.role === "Admin") {
+    try {
+        await loadAdminDashboardAnalytics();
+
+    } catch (error) {
+
+        console.error(
+            "Admin analytics loading failed:",
+            error
+        );
+
+        const message =
+            document.getElementById("globalMessage");
+
+        if (message) {
+            message.textContent =
+                "The existing dashboard loaded, but some analytics could not be displayed: "
+                + error.message;
+
+            message.className = "message error";
+            message.hidden = false;
+        }
+    }
+}
+
+    } catch (error) {
+        const message = document.getElementById("globalMessage");
+
+        if (message) {
+            message.textContent = error.message;
+            message.className = "message error";
+            message.hidden = false;
+        }
+
+        console.error("Dashboard loading error:", error);
+    }
+});
+</script>
+{% endblock %}

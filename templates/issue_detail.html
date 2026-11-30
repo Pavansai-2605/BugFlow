@@ -1,0 +1,1315 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div id="issueDetailPage" data-issue-id="{{ issue_id }}" class="bf-issue-detail-page">
+    <div id="detailMessage" class="message" role="status" hidden></div>
+
+    <div class="bf-detail-header">
+        <div class="bf-detail-heading">
+            <div class="bf-breadcrumb">
+                <a href="/issues">Issues</a>
+                <span>/</span>
+                <span id="breadcrumbIssue">Issue</span>
+            </div>
+
+            <div class="bf-title-row">
+                <div>
+                    <span class="bf-issue-code" id="detailIssueCode">Loading issue...</span>
+                    <h1 id="detailIssueTitle">Loading issue details...</h1>
+                </div>
+
+                <a href="#" id="editIssueLink" class="btn" hidden>Edit Issue</a>
+            </div>
+
+            <p id="detailIssueDescription" class="bf-detail-description">
+                Please wait while the issue is loaded.
+            </p>
+        </div>
+    </div>
+
+    <section class="panel bf-issue-summary">
+        <div class="bf-summary-topline">
+            <span class="bf-summary-label">Issue Overview</span>
+            <span id="detailPriorityBadge" class="bf-priority-pill">P3</span>
+        </div>
+
+        <div class="bf-meta-grid">
+            <div class="bf-meta-item">
+                <span>Issue Type</span>
+                <strong id="metaType">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Severity</span>
+                <strong id="metaSeverity">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Priority</span>
+                <strong id="metaPriority">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Status</span>
+                <strong id="metaStatus">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Affected Module</span>
+                <strong id="metaModule">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Project</span>
+                <strong id="metaProject">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Created By</span>
+                <strong id="metaReporter">—</strong>
+            </div>
+
+            <div class="bf-meta-item">
+                <span>Assigned To</span>
+                <strong id="metaAssignee">—</strong>
+            </div>
+        </div>
+
+        <div class="bf-business-impact">
+            <span>Business Impact</span>
+            <p id="metaImpact">—</p>
+        </div>
+    </section>
+
+    <div class="bf-detail-layout">
+
+        <main class="bf-detail-main">
+
+            <nav class="bf-tabs" aria-label="Issue sections">
+                <button type="button" class="bf-tab" data-tab="details">
+                    ▤ Details
+                </button>
+
+                <button type="button" class="bf-tab active" data-tab="comments">
+                    ▣ Comments (<span id="commentCount">0</span>)
+                </button>
+
+                <button type="button" class="bf-tab" data-tab="attachments">
+                    ⌁ Attachments (<span id="attachmentCount">0</span>)
+                </button>
+
+                <button type="button" class="bf-tab" data-tab="activity">
+                    ◷ Activity History
+                </button>
+            </nav>
+
+            <section class="bf-tab-panel" id="tab-details" hidden>
+                <div class="panel bf-content-card">
+                    <h2>Issue Details</h2>
+
+                    <p id="fullDescription" class="bf-preserve-text">
+                        No description provided.
+                    </p>
+
+                    <div class="bf-detail-facts">
+                        <div>
+                            <span>Issue Type</span>
+                            <strong id="detailsType">—</strong>
+                        </div>
+
+                        <div>
+                            <span>Severity</span>
+                            <strong id="detailsSeverity">—</strong>
+                        </div>
+
+                        <div>
+                            <span>Priority</span>
+                            <strong id="detailsPriority">—</strong>
+                        </div>
+
+                        <div>
+                            <span>Affected Module</span>
+                            <strong id="detailsModule">—</strong>
+                        </div>
+
+                        <div>
+                            <span>Business Impact</span>
+                            <strong id="detailsImpact">—</strong>
+                        </div>
+
+                        <div>
+                            <span>Last Updated</span>
+                            <strong id="detailsUpdated">—</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bf-tab-panel" id="tab-comments">
+
+                <div class="bf-section-heading">
+                    <div>
+                        <h2>Comments</h2>
+                        <p>Discuss this issue and share progress with your team.</p>
+                    </div>
+
+                    <span class="bf-count-chip" id="commentsHeadingCount">
+                        0 comments
+                    </span>
+                </div>
+
+                <div id="commentsList" class="bf-comments-list">
+                    <div class="panel bf-empty-state">
+                        Loading comments...
+                    </div>
+                </div>
+
+                <form id="commentForm" class="panel bf-comment-composer">
+
+                    <div class="bf-current-avatar" id="currentAvatar">
+                        U
+                    </div>
+
+                    <div class="bf-composer-body">
+
+                        <textarea
+                            id="commentText"
+                            maxlength="5000"
+                            rows="3"
+                            required
+                            placeholder="Write a comment..."
+                        ></textarea>
+
+                        <div class="bf-composer-footer">
+                            <small>Share updates with your team.</small>
+
+                            <button
+                                class="btn"
+                                type="submit"
+                                id="postCommentButton"
+                            >
+                                Post Comment
+                            </button>
+                        </div>
+
+                    </div>
+                </form>
+            </section>
+
+            <section class="bf-tab-panel" id="tab-attachments" hidden>
+
+                <div class="bf-section-heading">
+                    <div>
+                        <h2>Attachments</h2>
+                        <p>Upload screenshots, error logs, and supporting files.</p>
+                    </div>
+                </div>
+
+                <form id="attachmentForm" class="panel bf-upload-box">
+
+                    <div class="bf-upload-copy">
+                        <strong>Upload supporting file</strong>
+                        <span>
+                            PNG, JPG, PDF, TXT, LOG, CSV, DOCX, XLSX.
+                            Maximum 10 MB.
+                        </span>
+                    </div>
+
+                    <input
+                        type="file"
+                        id="attachmentFile"
+                        required
+                        accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.csv,.doc,.docx,.xls,.xlsx"
+                    >
+
+                    <button
+                        class="btn"
+                        type="submit"
+                        id="uploadButton"
+                    >
+                        Upload File
+                    </button>
+
+                </form>
+
+                <div id="attachmentsList" class="bf-attachments-list"></div>
+            </section>
+
+            <section class="bf-tab-panel" id="tab-activity" hidden>
+
+                <div class="bf-section-heading">
+                    <div>
+                        <h2>Activity History</h2>
+                        <p>All recorded actions performed on this issue.</p>
+                    </div>
+                </div>
+
+                <div id="activityList" class="panel bf-full-activity"></div>
+            </section>
+
+        </main>
+
+        <aside class="bf-detail-side">
+
+            <section class="panel bf-side-card">
+
+                <div class="bf-side-heading">
+                    <h2>
+                        ▣ Attachments
+                        <span id="sideAttachmentCount">(0)</span>
+                    </h2>
+
+                    <button
+                        class="bf-text-button"
+                        type="button"
+                        data-open-tab="attachments"
+                    >
+                        View all
+                    </button>
+                </div>
+
+                <div id="sideAttachments" class="bf-side-list">
+                    <p class="bf-muted">Loading attachments...</p>
+                </div>
+
+                <button
+                    class="bf-outline-button"
+                    type="button"
+                    data-open-tab="attachments"
+                >
+                    + Upload File
+                </button>
+
+            </section>
+
+            <section class="panel bf-side-card">
+
+                <div class="bf-side-heading">
+                    <h2>◷ Activity History</h2>
+
+                    <button
+                        class="bf-text-button"
+                        type="button"
+                        data-open-tab="activity"
+                    >
+                        View all
+                    </button>
+                </div>
+
+                <div id="sideActivities" class="bf-timeline">
+                    <p class="bf-muted">Loading activity...</p>
+                </div>
+
+            </section>
+
+            <section class="panel bf-side-card">
+
+                <div class="bf-side-heading">
+                    <h2>▤ Status Workflow</h2>
+                </div>
+
+                <div id="workflowTrack" class="bf-workflow-track"></div>
+
+                <form id="statusForm" class="bf-status-form">
+
+                    <label for="detailStatusSelect">
+                        Update Status
+                    </label>
+
+                    <div id="workflowTransitionNote" class="bf-transition-note">
+                        Loading allowed transition...
+                    </div>
+
+                    <div class="bf-status-controls">
+
+                        <select id="detailStatusSelect">
+                            <option value="">Loading...</option>
+                        </select>
+
+                        <button
+                            type="submit"
+                            class="btn small"
+                            id="updateStatusButton"
+                        >
+                            Update Status
+                        </button>
+
+                    </div>
+                </form>
+
+            </section>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+window.bugflowReady.then(async user => {
+
+    if (!user) return;
+
+    const page = document.getElementById("issueDetailPage");
+    const issueId = Number(page?.dataset.issueId);
+    const message = document.getElementById("detailMessage");
+
+    if (!Number.isInteger(issueId) || issueId <= 0) {
+        message.textContent = "Invalid issue ID.";
+        message.className = "message error";
+        message.hidden = false;
+        return;
+    }
+
+    const canEdit = ["Admin", "Project Manager"].includes(user.role);
+
+    const priorities = {
+        P1: "Fix immediately",
+        P2: "Fix soon",
+        P3: "Fix when possible",
+        P4: "Low-priority fix"
+    };
+
+    let issue = null;
+    let comments = [];
+    let attachments = [];
+    let activities = [];
+
+
+    function showMessage(text, type = "") {
+        message.textContent = text || "";
+        message.className = type ? `message ${type}` : "message";
+        message.hidden = !text;
+    }
+
+    function element(tag, className = "", text = "") {
+        const node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        node.textContent = text ?? "";
+        return node;
+    }
+
+    function initials(name) {
+        return String(name || "User")
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map(part => part[0].toUpperCase())
+            .join("") || "U";
+    }
+
+    function dateText(value) {
+        if (!value) return "—";
+
+        const parsed = new Date(value);
+
+        if (Number.isNaN(parsed.getTime())) {
+            return String(value);
+        }
+
+        return parsed.toLocaleString([], {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    function shortDate(value) {
+        if (!value) return "";
+
+        const parsed = new Date(value);
+
+        if (Number.isNaN(parsed.getTime())) {
+            return "";
+        }
+
+        return parsed.toLocaleString([], {
+            day: "2-digit",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    function bytesText(bytes) {
+        const size = Number(bytes) || 0;
+
+        if (size < 1024 * 1024) {
+            return `${Math.max(1, Math.round(size / 1024))} KB`;
+        }
+
+        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function setButtonBusy(button, busy, busyText, normalText) {
+        button.disabled = busy;
+        button.textContent = busy ? busyText : normalText;
+    }
+
+
+    function activateTab(name) {
+
+        document.querySelectorAll(".bf-tab").forEach(tab => {
+            tab.classList.toggle(
+                "active",
+                tab.dataset.tab === name
+            );
+        });
+
+        document.querySelectorAll(".bf-tab-panel").forEach(panel => {
+            panel.hidden = panel.id !== `tab-${name}`;
+        });
+
+        if (name === "comments") {
+            loadComments().catch(error => showMessage(error.message, "error"));
+        }
+
+        if (name === "attachments") {
+            loadAttachments().catch(error => showMessage(error.message, "error"));
+        }
+
+        if (name === "activity") {
+            loadActivities().catch(error => showMessage(error.message, "error"));
+        }
+    }
+
+    document.querySelectorAll(".bf-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+            activateTab(tab.dataset.tab);
+        });
+    });
+
+    document.querySelectorAll("[data-open-tab]").forEach(button => {
+        button.addEventListener("click", () => {
+            activateTab(button.dataset.openTab);
+        });
+    });
+
+
+    function renderIssue() {
+
+        if (!issue) return;
+
+        document.title = `${issue.issue_code || `BUG${issue.issue_id}`} | BugFlow`;
+
+        document.getElementById("breadcrumbIssue").textContent =
+            issue.issue_code || `BUG${issue.issue_id}`;
+
+        document.getElementById("detailIssueCode").textContent =
+            issue.issue_code || `BUG${issue.issue_id}`;
+
+        document.getElementById("detailIssueTitle").textContent =
+            issue.title || "Untitled issue";
+
+        document.getElementById("detailIssueDescription").textContent =
+            issue.description || "No description provided.";
+
+        const priority = issue.priority || "P3";
+
+        const badge = document.getElementById("detailPriorityBadge");
+
+        badge.textContent =
+            `${priority} · ${priorities[priority] || ""}`;
+
+        badge.className =
+            `bf-priority-pill bf-${String(priority).toLowerCase()}`;
+
+        document.getElementById("metaType").textContent =
+            issue.issue_type || "Bug";
+
+        document.getElementById("metaSeverity").textContent =
+            issue.severity || "Medium";
+
+        document.getElementById("metaPriority").textContent =
+            priority;
+
+        document.getElementById("metaStatus").textContent =
+            issue.status || "Open";
+
+        document.getElementById("metaModule").textContent =
+            issue.affected_module || "—";
+
+        document.getElementById("metaProject").textContent =
+            issue.project_name || "—";
+
+        document.getElementById("metaReporter").textContent =
+            issue.reported_by_name || "—";
+
+        document.getElementById("metaAssignee").textContent =
+            issue.assigned_to_name || "Unassigned";
+
+        document.getElementById("metaImpact").textContent =
+            issue.business_impact || "—";
+
+        document.getElementById("fullDescription").textContent =
+            issue.description || "No additional description provided.";
+
+        document.getElementById("detailsType").textContent =
+            issue.issue_type || "Bug";
+
+        document.getElementById("detailsSeverity").textContent =
+            issue.severity || "Medium";
+
+        document.getElementById("detailsPriority").textContent =
+            `${priority} - ${priorities[priority] || ""}`;
+
+        document.getElementById("detailsModule").textContent =
+            issue.affected_module || "—";
+
+        document.getElementById("detailsImpact").textContent =
+            issue.business_impact || "—";
+
+        document.getElementById("detailsUpdated").textContent =
+            dateText(issue.updated_at);
+
+        const editLink = document.getElementById("editIssueLink");
+
+        editLink.hidden = !canEdit;
+
+        editLink.href =
+            `/issues?edit=${encodeURIComponent(issue.issue_id)}`;
+
+        document.getElementById("currentAvatar").textContent =
+            initials(user.full_name);
+
+        renderWorkflow();
+    }
+
+
+    function renderWorkflow() {
+
+        const states = [
+            "Open",
+            "In Progress",
+            "Testing",
+            "Resolved",
+            "Closed"
+        ];
+
+        const active = states.indexOf(issue?.status);
+
+        const track = document.getElementById("workflowTrack");
+
+        track.replaceChildren();
+
+        states.forEach((status, index) => {
+
+            const step = element(
+                "div",
+                "bf-workflow-step"
+            );
+
+            const dot = element(
+                "span",
+                "bf-workflow-dot" +
+                (active >= 0 && index <= active ? " completed" : "")
+            );
+
+            if (index === active) {
+                dot.classList.add("current");
+            }
+
+            step.append(
+                dot,
+                element("span", "bf-workflow-label", status)
+            );
+
+            track.appendChild(step);
+        });
+    }
+
+
+    async function loadWorkflowRules() {
+
+        const data = await apiFetch(
+            `/api/issues/${issueId}/workflow`
+        );
+
+        const select = document.getElementById("detailStatusSelect");
+        const note = document.getElementById("workflowTransitionNote");
+        const button = document.getElementById("updateStatusButton");
+
+        const allowed = Array.isArray(data.allowed_transitions)
+            ? data.allowed_transitions
+            : [];
+
+        select.replaceChildren();
+
+        if (allowed.length === 0) {
+
+            select.appendChild(
+                new Option("No further transitions", "")
+            );
+
+            select.disabled = true;
+            button.disabled = true;
+
+            note.textContent =
+                `Issue is already in its final state: ${data.current_status || issue?.status || "Unknown"}`;
+
+            return;
+        }
+
+        allowed.forEach(status => {
+            select.appendChild(
+                new Option(status, status)
+            );
+        });
+
+        select.disabled = false;
+        button.disabled = false;
+
+        note.textContent =
+            `Allowed Transition: ${data.current_status} → ${allowed.join(" / ")}`;
+    }
+
+
+    async function loadComments() {
+
+        const data = await apiFetch(
+            `/api/issues/${issueId}/comments`
+        );
+
+        comments = Array.isArray(data) ? data : [];
+
+        document.getElementById("commentCount").textContent =
+            comments.length;
+
+        document.getElementById("commentsHeadingCount").textContent =
+            `${comments.length} comments`;
+
+        const list = document.getElementById("commentsList");
+
+        list.replaceChildren();
+
+        if (!comments.length) {
+
+            list.appendChild(
+                element(
+                    "div",
+                    "panel bf-empty-state",
+                    "No comments yet. Start the discussion with your team."
+                )
+            );
+
+            return;
+        }
+
+        comments.forEach(comment => {
+
+            const card = element(
+                "article",
+                "panel bf-comment-card"
+            );
+
+            const roleClass = String(comment.author_role || "user")
+                .toLowerCase()
+                .replace(/\s+/g, "-");
+
+            const avatar = element(
+                "div",
+                `bf-avatar bf-avatar-${roleClass}`,
+                initials(comment.author_name)
+            );
+
+            const body = element(
+                "div",
+                "bf-comment-body"
+            );
+
+            const heading = element(
+                "div",
+                "bf-comment-heading"
+            );
+
+            heading.append(
+                element("strong", "", comment.author_name || "User"),
+                element("span", "bf-role-label", comment.author_role || "User"),
+                element("time", "", dateText(comment.created_at))
+            );
+
+            body.append(
+                heading,
+                element(
+                    "p",
+                    "bf-preserve-text",
+                    comment.comment_text || ""
+                )
+            );
+
+            card.append(avatar, body);
+
+            list.appendChild(card);
+        });
+    }
+
+
+    document.getElementById("commentForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const field = document.getElementById("commentText");
+            const button = document.getElementById("postCommentButton");
+
+            const comment_text = field.value.trim();
+
+            if (!comment_text) return;
+
+            setButtonBusy(
+                button,
+                true,
+                "Posting...",
+                "Post Comment"
+            );
+
+            try {
+
+                await apiFetch(
+                    `/api/issues/${issueId}/comments`,
+                    {
+                        method: "POST",
+                        body: JSON.stringify({
+                            comment_text
+                        })
+                    }
+                );
+
+                field.value = "";
+
+                showMessage(
+                    "Comment posted successfully.",
+                    "success"
+                );
+
+                await Promise.all([
+                    loadComments(),
+                    loadActivities()
+                ]);
+
+            } catch (error) {
+
+                showMessage(
+                    error.message || "Could not post comment.",
+                    "error"
+                );
+
+            } finally {
+
+                setButtonBusy(
+                    button,
+                    false,
+                    "Posting...",
+                    "Post Comment"
+                );
+            }
+        });
+
+
+    async function loadAttachments() {
+
+        const data = await apiFetch(
+            `/api/issues/${issueId}/attachments`
+        );
+
+        attachments = Array.isArray(data) ? data : [];
+
+        document.getElementById("attachmentCount").textContent =
+            attachments.length;
+
+        document.getElementById("sideAttachmentCount").textContent =
+            `(${attachments.length})`;
+
+        const list = document.getElementById("attachmentsList");
+        const side = document.getElementById("sideAttachments");
+
+        list.replaceChildren();
+        side.replaceChildren();
+
+        if (!attachments.length) {
+
+            list.appendChild(
+                element(
+                    "div",
+                    "panel bf-empty-state",
+                    "No attachments uploaded yet."
+                )
+            );
+
+            side.appendChild(
+                element(
+                    "p",
+                    "bf-muted",
+                    "No attachments yet."
+                )
+            );
+
+            return;
+        }
+
+        attachments.forEach(file => {
+
+            const row = element(
+                "div",
+                "panel bf-attachment-row"
+            );
+
+            const isImage =
+                /\.(png|jpe?g|gif|webp)$/i.test(file.original_filename || "");
+
+            const icon = element(
+                "div",
+                "bf-file-icon",
+                isImage ? "▧" : "▤"
+            );
+
+            const info = element(
+                "div",
+                "bf-file-info"
+            );
+
+            info.append(
+                element(
+                    "strong",
+                    "",
+                    file.original_filename || "Attachment"
+                ),
+
+                element(
+                    "span",
+                    "",
+                    `${bytesText(file.file_size)} · ${dateText(file.uploaded_at)}`
+                ),
+
+                element(
+                    "small",
+                    "",
+                    `Uploaded by ${file.uploaded_by_name || "User"}`
+                )
+            );
+
+            const download = element(
+                "button",
+                "bf-icon-button",
+                "↓"
+            );
+
+            download.type = "button";
+            download.title = "Download attachment";
+
+            download.addEventListener(
+                "click",
+                () => downloadFile(file)
+            );
+
+            row.append(icon, info, download);
+
+            list.appendChild(row);
+        });
+
+        attachments.slice(0, 4).forEach(file => {
+
+            const row = element(
+                "div",
+                "bf-side-attachment"
+            );
+
+            row.append(
+                element("span", "bf-file-mini-icon", "▤"),
+
+                element(
+                    "span",
+                    "bf-side-file-name",
+                    file.original_filename || "Attachment"
+                )
+            );
+
+            const download = element(
+                "button",
+                "bf-icon-button",
+                "↓"
+            );
+
+            download.type = "button";
+            download.title = "Download attachment";
+
+            download.addEventListener(
+                "click",
+                () => downloadFile(file)
+            );
+
+            row.appendChild(download);
+
+            side.appendChild(row);
+        });
+    }
+
+
+    async function downloadFile(file) {
+
+        try {
+
+            const token = sessionStorage.getItem("bugflow_token");
+
+            const response = await fetch(
+                file.download_url,
+                {
+                    headers: token
+                        ? { Authorization: `Bearer ${token}` }
+                        : {}
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Could not download attachment.");
+            }
+
+            const blob = await response.blob();
+
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = file.original_filename || "attachment";
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            link.remove();
+
+            window.setTimeout(
+                () => URL.revokeObjectURL(url),
+                1500
+            );
+
+        } catch (error) {
+
+            showMessage(
+                error.message || "Download failed.",
+                "error"
+            );
+        }
+    }
+
+
+    document.getElementById("attachmentForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const input = document.getElementById("attachmentFile");
+            const file = input.files?.[0];
+
+            if (!file) return;
+
+            if (file.size > 10 * 1024 * 1024) {
+
+                showMessage(
+                    "Maximum file size is 10 MB.",
+                    "error"
+                );
+
+                return;
+            }
+
+            const formData = new FormData();
+
+            formData.append("file", file);
+
+            const button = document.getElementById("uploadButton");
+
+            setButtonBusy(
+                button,
+                true,
+                "Uploading...",
+                "Upload File"
+            );
+
+            try {
+
+                const token = sessionStorage.getItem("bugflow_token");
+
+                const response = await fetch(
+                    `/api/issues/${issueId}/attachments`,
+                    {
+                        method: "POST",
+
+                        headers: token
+                            ? { Authorization: `Bearer ${token}` }
+                            : {},
+
+                        body: formData
+                    }
+                );
+
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.message || "Upload failed."
+                    );
+                }
+
+                input.value = "";
+
+                showMessage(
+                    "Attachment uploaded successfully.",
+                    "success"
+                );
+
+                await Promise.all([
+                    loadAttachments(),
+                    loadActivities()
+                ]);
+
+            } catch (error) {
+
+                showMessage(
+                    error.message || "Upload failed.",
+                    "error"
+                );
+
+            } finally {
+
+                setButtonBusy(
+                    button,
+                    false,
+                    "Uploading...",
+                    "Upload File"
+                );
+            }
+        });
+
+
+    function activityIcon(type) {
+
+        return ({
+            created: "+",
+            assigned: "●",
+            status: "↻",
+            comment: "▰",
+            attachment: "⌁",
+            updated: "✎",
+            sprint: "▤"
+        })[type] || "•";
+    }
+
+    async function loadActivities() {
+
+        const data = await apiFetch(
+            `/api/issues/${issueId}/activities`
+        );
+
+        activities = Array.isArray(data) ? data : [];
+
+        const full = document.getElementById("activityList");
+        const side = document.getElementById("sideActivities");
+
+        full.replaceChildren();
+        side.replaceChildren();
+
+        if (!activities.length) {
+
+            full.appendChild(
+                element(
+                    "p",
+                    "bf-empty-state",
+                    "No activity recorded yet."
+                )
+            );
+
+            side.appendChild(
+                element(
+                    "p",
+                    "bf-muted",
+                    "No recent activity."
+                )
+            );
+
+            return;
+        }
+
+        activities.forEach(activity => {
+
+            const row = element(
+                "div",
+                "bf-activity-row"
+            );
+
+            const icon = element(
+                "span",
+                `bf-activity-icon bf-activity-${activity.activity_type || "other"}`,
+                activityIcon(activity.activity_type)
+            );
+
+            const body = element(
+                "div",
+                "bf-activity-body"
+            );
+
+            body.append(
+                element(
+                    "strong",
+                    "",
+                    activity.description || "Activity recorded"
+                ),
+
+                element(
+                    "small",
+                    "",
+                    `${activity.actor_name || "User"} · ${dateText(activity.created_at)}`
+                )
+            );
+
+            row.append(icon, body);
+
+            full.appendChild(row);
+        });
+
+        activities.slice(0, 7).forEach(activity => {
+
+            const row = element(
+                "div",
+                "bf-side-activity"
+            );
+
+            row.append(
+                element(
+                    "span",
+                    `bf-activity-icon bf-activity-${activity.activity_type || "other"}`,
+                    activityIcon(activity.activity_type)
+                ),
+
+                element(
+                    "span",
+                    "",
+                    activity.description || "Activity recorded"
+                ),
+
+                element(
+                    "time",
+                    "",
+                    shortDate(activity.created_at)
+                )
+            );
+
+            side.appendChild(row);
+        });
+    }
+
+
+    document.getElementById("statusForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const select = document.getElementById("detailStatusSelect");
+            const status = select.value;
+
+            if (!status) return;
+
+            const button = document.getElementById("updateStatusButton");
+
+            setButtonBusy(
+                button,
+                true,
+                "Updating...",
+                "Update Status"
+            );
+
+            try {
+
+                const result = await apiFetch(
+                    `/api/issues/${issueId}/status`,
+                    {
+                        method: "PUT",
+                        body: JSON.stringify({
+                            status
+                        })
+                    }
+                );
+
+                showMessage(
+                    result.message || "Issue status updated.",
+                    "success"
+                );
+
+                issue = await apiFetch(
+                    `/api/issues/${issueId}`
+                );
+
+                renderIssue();
+
+                await Promise.all([
+                    loadWorkflowRules(),
+                    loadActivities()
+                ]);
+
+            } catch (error) {
+
+                showMessage(
+                    error.message || "Could not update issue status.",
+                    "error"
+                );
+
+                try {
+                    await loadWorkflowRules();
+                } catch (workflowError) {
+                    console.error(
+                        "Could not refresh workflow rules:",
+                        workflowError
+                    );
+                }
+
+            } finally {
+
+                button.disabled = false;
+                button.textContent = "Update Status";
+            }
+        });
+
+
+    try {
+
+        issue = await apiFetch(
+            `/api/issues/${issueId}`
+        );
+
+        renderIssue();
+
+        await loadWorkflowRules();
+
+        await Promise.all([
+            loadComments(),
+            loadAttachments(),
+            loadActivities()
+        ]);
+
+    } catch (error) {
+
+        console.error(
+            "Issue detail page load failed:",
+            error
+        );
+
+        showMessage(
+            error.message || "Could not load issue details.",
+            "error"
+        );
+
+        document.getElementById("detailIssueTitle").textContent =
+            "Unable to load issue";
+    }
+
+});
+</script>
+{% endblock %}

@@ -1,0 +1,541 @@
+
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1 id="workspaceTitle">{{ page_name }}</h1>
+        <p id="workspaceSubtitle">Manage your BugFlow workspace.</p>
+    </div>
+</div>
+
+<div id="workspaceMessage" class="message" role="status" hidden></div>
+<div id="workspaceContent"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.bugflowReady.then(async user => {
+    if (!user) return;
+
+    const page = document.body.dataset.page || "";
+    const content = document.getElementById("workspaceContent");
+    const message = document.getElementById("workspaceMessage");
+
+
+    function showMessage(text, type = "") {
+        message.textContent = text;
+        message.className = `message ${type}`;
+        message.hidden = false;
+    }
+
+    function el(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text ?? "";
+
+        if (className) {
+            node.className = className;
+        }
+
+        return node;
+    }
+
+    function addOption(select, value, label) {
+        const option = el("option", label);
+        option.value = value;
+        select.appendChild(option);
+        return option;
+    }
+
+    function addCell(row, value, className = "") {
+        const cell = el("td", value ?? "—", className);
+        row.appendChild(cell);
+        return cell;
+    }
+
+    function createTable(headers, rows) {
+        const panel = el("section", "", "panel");
+        const wrap = el("div", "", "table-wrap");
+        const tableElement = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        for (const header of headers) {
+            headerRow.appendChild(el("th", header));
+        }
+
+        thead.appendChild(headerRow);
+
+        const tbody = document.createElement("tbody");
+
+        for (const values of rows) {
+            const row = document.createElement("tr");
+
+            for (const value of values) {
+                addCell(row, value);
+            }
+
+            tbody.appendChild(row);
+        }
+
+        if (rows.length === 0) {
+            const row = document.createElement("tr");
+            const cell = el("td", "No records found.", "empty");
+            cell.colSpan = headers.length;
+            row.appendChild(cell);
+            tbody.appendChild(row);
+        }
+
+        tableElement.append(thead, tbody);
+        wrap.appendChild(tableElement);
+        panel.appendChild(wrap);
+
+        return panel;
+    }
+
+    function createButton(label, handler, className = "btn small") {
+        const button = el("button", label, className);
+        button.type = "button";
+        button.addEventListener("click", handler);
+        return button;
+    }
+
+    async function runAction(button, action) {
+        button.disabled = true;
+
+        try {
+            await action();
+        } catch (error) {
+            showMessage(error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+
+    async function getManagers() {
+        if (user.role !== "Admin") {
+            return [];
+        }
+
+        const users = await apiFetch("/api/users");
+
+        return users.filter(
+            account => account.role === "Project Manager"
+        );
+    }
+
+    function createProjectForm(managers) {
+        const form = el("form", "", "panel");
+        form.style.padding = "22px";
+
+        const heading = el("h2", "Add Project");
+        heading.style.fontSize = "19px";
+        heading.style.marginTop = "0";
+        form.appendChild(heading);
+
+        const nameGroup = el("div", "", "form-group");
+        const nameLabel = el("label", "Project name");
+        nameLabel.htmlFor = "newProjectName";
+
+        const nameInput = el("input");
+        nameInput.id = "newProjectName";
+        nameInput.name = "project_name";
+        nameInput.required = true;
+        nameInput.maxLength = 150;
+        nameInput.placeholder = "Example: Student Portal";
+
+        nameGroup.append(nameLabel, nameInput);
+
+        const descriptionGroup = el("div", "", "form-group");
+        const descriptionLabel = el("label", "Description");
+        descriptionLabel.htmlFor = "newProjectDescription";
+
+        const descriptionInput = el("textarea");
+        descriptionInput.id = "newProjectDescription";
+        descriptionInput.name = "description";
+        descriptionInput.maxLength = 2000;
+        descriptionInput.placeholder =
+            "Briefly describe the project.";
+
+        descriptionGroup.append(
+            descriptionLabel,
+            descriptionInput
+        );
+
+        form.append(nameGroup, descriptionGroup);
+
+        if (user.role === "Admin") {
+            const managerGroup = el("div", "", "form-group");
+            const managerLabel = el(
+                "label",
+                "Assign Project Manager"
+            );
+            managerLabel.htmlFor = "newProjectManager";
+
+            const managerSelect = el("select");
+            managerSelect.id = "newProjectManager";
+
+            addOption(managerSelect, "", "Unassigned");
+
+            for (const manager of managers) {
+                addOption(
+                    managerSelect,
+                    manager.user_id,
+                    `${manager.full_name} (${manager.email})`
+                );
+            }
+
+            managerGroup.append(managerLabel, managerSelect);
+            form.appendChild(managerGroup);
+        }
+
+        const submit = el("button", "Create Project", "btn");
+        submit.type = "submit";
+        form.appendChild(submit);
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const payload = {
+                project_name: nameInput.value.trim(),
+                description: descriptionInput.value.trim()
+            };
+
+            if (!payload.project_name) {
+                showMessage(
+                    "Enter a project name.",
+                    "error"
+                );
+                return;
+            }
+
+            if (user.role === "Admin") {
+                const selectedManager =
+                    document.getElementById("newProjectManager").value;
+
+                payload.manager_id = selectedManager
+                    ? Number(selectedManager)
+                    : null;
+            }
+
+            await runAction(submit, async () => {
+                const result = await apiFetch("/api/projects", {
+                    method: "POST",
+                    body: JSON.stringify(payload)
+                });
+
+                showMessage(
+                    `${result.message} Project ID: ${result.project_id}`,
+                    "success"
+                );
+
+                await loadProjects();
+            });
+        });
+
+        return form;
+    }
+
+    async function loadProjects() {
+        const projects = await apiFetch("/api/projects");
+        const managers = await getManagers();
+
+        content.replaceChildren();
+
+        if (["Admin", "Project Manager"].includes(user.role)) {
+            content.appendChild(createProjectForm(managers));
+        }
+
+        const columns = [
+            "ID",
+            "Project Name",
+            "Description",
+            "Manager"
+        ];
+
+        if (user.role === "Admin") {
+            columns.push("Actions");
+        }
+
+        const panel = el("section", "", "panel");
+        const wrap = el("div", "", "table-wrap");
+        const tableElement = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        for (const column of columns) {
+            headerRow.appendChild(el("th", column));
+        }
+
+        thead.appendChild(headerRow);
+        tableElement.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        for (const project of projects) {
+            const row = document.createElement("tr");
+
+            addCell(row, project.project_id);
+            addCell(row, project.project_name);
+            addCell(row, project.description || "—");
+            addCell(row, project.manager_name || "Unassigned");
+
+            if (user.role === "Admin") {
+                const actions = addCell(row, "");
+                actions.className = "actions";
+
+                const managerSelect = document.createElement("select");
+                managerSelect.setAttribute(
+                    "aria-label",
+                    `Manager for ${project.project_name}`
+                );
+
+                addOption(managerSelect, "", "Unassigned");
+
+                for (const manager of managers) {
+                    addOption(
+                        managerSelect,
+                        manager.user_id,
+                        manager.full_name
+                    );
+                }
+
+                managerSelect.value = project.manager_id ?? "";
+
+                const saveManager = createButton(
+                    "Save Manager",
+                    () => {},
+                    "btn small"
+                );
+
+                saveManager.addEventListener("click", async () => {
+                    await runAction(saveManager, async () => {
+                        const result = await apiFetch(
+                            `/api/projects/${project.project_id}/manager`,
+                            {
+                                method: "PUT",
+                                body: JSON.stringify({
+                                    manager_id: managerSelect.value
+                                        ? Number(managerSelect.value)
+                                        : null
+                                })
+                            }
+                        );
+
+                        showMessage(result.message, "success");
+                        await loadProjects();
+                    });
+                });
+
+                const deleteButton = createButton(
+                    "Delete",
+                    () => {},
+                    "btn small danger"
+                );
+
+                deleteButton.addEventListener("click", async () => {
+                    const confirmed = window.confirm(
+                        `Delete project "${project.project_name}"?\n\n` +
+                        "Projects containing linked issues cannot be deleted."
+                    );
+
+                    if (!confirmed) return;
+
+                    await runAction(deleteButton, async () => {
+                        const result = await apiFetch(
+                            `/api/projects/${project.project_id}`,
+                            { method: "DELETE" }
+                        );
+
+                        showMessage(result.message, "success");
+                        await loadProjects();
+                    });
+                });
+
+                actions.append(
+                    managerSelect,
+                    saveManager,
+                    deleteButton
+                );
+            }
+
+            tbody.appendChild(row);
+        }
+
+        if (projects.length === 0) {
+            const row = document.createElement("tr");
+            const cell = el("td", "No projects found.", "empty");
+            cell.colSpan = columns.length;
+            row.appendChild(cell);
+            tbody.appendChild(row);
+        }
+
+        tableElement.appendChild(tbody);
+        wrap.appendChild(tableElement);
+        panel.appendChild(wrap);
+        content.appendChild(panel);
+    }
+
+
+    async function loadUsers() {
+        if (user.role !== "Admin") {
+            showMessage(
+                "Only Admin can access the users list.",
+                "error"
+            );
+            return;
+        }
+
+        const users = await apiFetch("/api/users");
+        content.replaceChildren();
+
+        content.appendChild(createTable(
+            ["ID", "Name", "Email", "Role", "Created"],
+            users.map(account => [
+                account.user_id,
+                account.full_name,
+                account.email,
+                account.role,
+                account.created_at
+                    ? account.created_at.slice(0, 10)
+                    : "—"
+            ])
+        ));
+    }
+
+
+    async function loadReports() {
+        const data = await apiFetch("/api/reports");
+        content.replaceChildren();
+
+        const statusHeading = el(
+            "h2",
+            "Issue Status Summary"
+        );
+        statusHeading.style.fontSize = "19px";
+
+        content.appendChild(statusHeading);
+
+        content.appendChild(createTable(
+            ["Status", "Number of Issues"],
+            (data.status_counts || []).map(item => [
+                item.status,
+                item.count
+            ])
+        ));
+
+        const projectHeading = el(
+            "h2",
+            "Project Overview"
+        );
+        projectHeading.style.fontSize = "19px";
+        projectHeading.style.marginTop = "26px";
+
+        content.appendChild(projectHeading);
+
+        content.appendChild(createTable(
+            ["Project", "Number of Issues"],
+            (data.project_counts || []).map(item => [
+                item.project,
+                item.count
+            ])
+        ));
+    }
+
+
+    function loadSettings() {
+        content.replaceChildren();
+
+        const panel = el("section", "", "panel");
+        panel.style.padding = "24px";
+
+        const heading = el("h2", "Account Settings");
+        heading.style.fontSize = "20px";
+
+        panel.appendChild(heading);
+        panel.appendChild(el("p", `Name: ${user.full_name}`));
+        panel.appendChild(el("p", `Email: ${user.email}`));
+        panel.appendChild(el("p", `Role: ${user.role}`));
+
+        panel.appendChild(el(
+            "p",
+            "Your role and permissions are managed by the BugFlow administrator."
+        ));
+
+        content.appendChild(panel);
+    }
+
+
+    function loadComingSoon(title, description) {
+        content.replaceChildren();
+
+        const panel = el("section", "", "panel");
+        panel.style.padding = "24px";
+
+        const heading = el("h2", title);
+        heading.style.fontSize = "20px";
+
+        panel.appendChild(heading);
+        panel.appendChild(el("p", description));
+
+        panel.appendChild(el(
+            "p",
+            "This module is not connected to a database table or API yet.",
+            "muted"
+        ));
+
+        content.appendChild(panel);
+    }
+
+
+    try {
+        switch (page) {
+            case "Projects":
+                await loadProjects();
+                break;
+
+            case "Users":
+                await loadUsers();
+                break;
+
+            case "Reports":
+                await loadReports();
+                break;
+
+            case "Settings":
+                loadSettings();
+                break;
+
+            case "Comments":
+                loadComingSoon(
+                    "Comments",
+                    "Developer comments and issue discussions."
+                );
+                break;
+
+            case "My Tests":
+                loadComingSoon(
+                    "My Tests",
+                    "Review and verify assigned issue fixes."
+                );
+                break;
+
+            default:
+                content.appendChild(el(
+                    "section",
+                    "This workspace page is not configured yet.",
+                    "panel"
+                ));
+                showMessage(
+                    `Unknown workspace page: ${page || "(empty)"}`,
+                    "error"
+                );
+        }
+    } catch (error) {
+        console.error("Workspace loading error:", error);
+        showMessage(error.message || "Could not load this workspace.", "error");
+    }
+});
+</script>
+{% endblock %}

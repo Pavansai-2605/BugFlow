@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BugFlow | Register</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="auth-layout">
+        <aside class="brand-panel">
+            <div>
+                <div class="brand">
+                    <div class="brand-icon">🐞</div>
+                    <h1 class="brand-name">BugFlow</h1>
+                </div>
+
+                <div class="brand-description">
+                    <h2>Better teamwork starts here.</h2>
+                    <p>
+                        Report software issues, collaborate with your team
+                        and keep every project moving forward.
+                    </p>
+                </div>
+
+                
+<div class="brand-illustration">
+    <svg viewBox="0 0 560 340"
+         xmlns="http://www.w3.org/2000/svg"
+         role="img"
+         aria-label="Computer displaying a software bug tracking application">
+
+        <defs>
+            <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#174a8c"/>
+                <stop offset="100%" stop-color="#102541"/>
+            </linearGradient>
+
+            <linearGradient id="monitor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#dceaff"/>
+                <stop offset="100%" stop-color="#7fa9e5"/>
+            </linearGradient>
+        </defs>
+
+        <circle cx="280" cy="165" r="145" fill="#1672f9" opacity=".08"/>
+        <circle cx="280" cy="165" r="110" fill="#1672f9" opacity=".07"/>
+
+        <rect x="12" y="92" width="142" height="112"
+              rx="12" fill="#f5f9ff" stroke="#8ebeff" stroke-width="2"/>
+
+        <circle cx="28" cy="108" r="3" fill="#1672f9"/>
+        <circle cx="39" cy="108" r="3" fill="#1672f9"/>
+        <circle cx="50" cy="108" r="3" fill="#1672f9"/>
+
+        <rect x="24" y="123" width="18" height="18" rx="5"
+              fill="#1672f9"/>
+        <path d="M28 132 l4 4 7 -8" fill="none"
+              stroke="white" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="50" y="127" width="88" height="6" rx="3"
+              fill="#a8c7f4"/>
+        <rect x="50" y="137" width="63" height="5" rx="2.5"
+              fill="#d0e0f8"/>
+
+        <circle cx="33" cy="166" r="9" fill="#e7f0ff"
+                stroke="#a8c7f4" stroke-width="1.5"/>
+        <path d="M29 166 l3 3 5 -6" fill="none"
+              stroke="#1672f9" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="50" y="159" width="78" height="6" rx="3"
+              fill="#a8c7f4"/>
+        <rect x="50" y="170" width="54" height="5" rx="2.5"
+              fill="#d0e0f8"/>
+
+        <!-- Main monitor -->
+        <g class="computer-glow">
+            <rect x="85" y="40" width="390" height="228"
+                  rx="16" fill="url(#monitor)"
+                  stroke="#8fbaf0" stroke-width="2"/>
+
+            <rect x="96" y="51" width="368" height="204"
+                  rx="10" fill="url(#screen)"/>
+
+            <!-- Window header -->
+            <path d="M106 51 H454 Q464 51 464 61 V75 H96 V61 Q96 51 106 51Z"
+                  fill="#20559c"/>
+
+            <circle cx="112" cy="63" r="4" fill="#ff7272"/>
+            <circle cx="126" cy="63" r="4" fill="#ffc35c"/>
+            <circle cx="140" cy="63" r="4" fill="#4dd6b4"/>
+
+            <!-- Editor sidebar -->
+            <rect x="106" y="86" width="66" height="157" rx="5"
+                  fill="#102b52"/>
+
+            <circle cx="120" cy="103" r="5" fill="#3893ff"/>
+            <rect x="131" y="100" width="27" height="5" rx="2.5"
+                  fill="#7098d4"/>
+
+            <circle cx="120" cy="125" r="4" fill="#477cbb"/>
+            <rect x="131" y="122" width="23" height="5" rx="2.5"
+                  fill="#426b9e"/>
+
+            <circle cx="120" cy="147" r="4" fill="#477cbb"/>
+            <rect x="131" y="144" width="29" height="5" rx="2.5"
+                  fill="#426b9e"/>
+
+            <circle cx="120" cy="169" r="4" fill="#477cbb"/>
+            <rect x="131" y="166" width="19" height="5" rx="2.5"
+                  fill="#426b9e"/>
+
+            <!-- Code editor -->
+            <rect x="180" y="86" width="273" height="157" rx="5"
+                  fill="#0b1e3b"/>
+
+            <rect x="194" y="99" width="91" height="7" rx="3.5"
+                  fill="#4dd6d1"/>
+            <rect x="293" y="99" width="67" height="7" rx="3.5"
+                  fill="#438df4"/>
+
+            <rect x="194" y="115" width="55" height="6" rx="3"
+                  fill="#72b8ff"/>
+            <rect x="257" y="115" width="109" height="6" rx="3"
+                  fill="#347ce0"/>
+
+            <rect x="207" y="131" width="78" height="6" rx="3"
+                  fill="#f0f5ff"/>
+            <rect x="207" y="146" width="48" height="6" rx="3"
+                  fill="#4dd6d1"/>
+            <rect x="263" y="146" width="73" height="6" rx="3"
+                  fill="#438df4"/>
+
+            <rect x="220" y="161" width="48" height="6" rx="3"
+                  fill="#75c2ff"/>
+            <rect x="220" y="176" width="92" height="6" rx="3"
+                  fill="#f0f5ff"/>
+            <rect x="207" y="191" width="69" height="6" rx="3"
+                  fill="#4dd6d1"/>
+            <rect x="207" y="206" width="88" height="6" rx="3"
+                  fill="#438df4"/>
+
+            <!-- Bug symbol -->
+            <g transform="translate(373 166)">
+                <path d="M-10 -21 L-18 -30 M10 -21 L18 -30"
+                      stroke="#ff777d" stroke-width="4"
+                      stroke-linecap="round"/>
+
+                <path d="M-15 -5 L-27 -12 M-16 5 L-29 9
+                         M15 -5 L27 -12 M16 5 L29 9"
+                      stroke="#ff777d" stroke-width="4"
+                      stroke-linecap="round"/>
+
+                <ellipse cx="0" cy="0" rx="17" ry="22"
+                         fill="#ff6a78"/>
+                <path d="M0 -19 V20" stroke="#b32d51" stroke-width="2"/>
+                <circle cx="0" cy="-23" r="9" fill="#ff8790"/>
+                <circle cx="-3" cy="-24" r="1.8" fill="#102541"/>
+                <circle cx="3" cy="-24" r="1.8" fill="#102541"/>
+            </g>
+
+            <circle cx="408" cy="200" r="22" fill="#23c49a"
+                    stroke="#d7fff1" stroke-width="3"/>
+            <path d="M397 200 l7 7 15 -16"
+                  fill="none" stroke="white" stroke-width="4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+
+            <path d="M234 268 L225 291 H335 L326 268Z"
+                  fill="#a7c8f2"/>
+            <rect x="211" y="290" width="138" height="9" rx="4.5"
+                  fill="#c5dcfa" stroke="#78a5df" stroke-width="1.5"/>
+
+            <path d="M145 306 Q145 301 152 301 H407 Q414 301 414 306
+                     L423 325 H136Z"
+                  fill="#dceaff" stroke="#86afe9" stroke-width="2"/>
+
+            <g fill="#9bbde9">
+                <rect x="158" y="307" width="27" height="5" rx="2"/>
+                <rect x="190" y="307" width="27" height="5" rx="2"/>
+                <rect x="222" y="307" width="27" height="5" rx="2"/>
+                <rect x="254" y="307" width="27" height="5" rx="2"/>
+                <rect x="286" y="307" width="27" height="5" rx="2"/>
+                <rect x="318" y="307" width="27" height="5" rx="2"/>
+                <rect x="350" y="307" width="27" height="5" rx="2"/>
+
+                <rect x="151" y="316" width="31" height="4" rx="2"/>
+                <rect x="187" y="316" width="31" height="4" rx="2"/>
+                <rect x="223" y="316" width="31" height="4" rx="2"/>
+                <rect x="259" y="316" width="68" height="4" rx="2"/>
+                <rect x="332" y="316" width="31" height="4" rx="2"/>
+                <rect x="368" y="316" width="31" height="4" rx="2"/>
+            </g>
+        </g>
+    </svg>
+</div>
+
+            </div>
+
+            <p class="brand-tagline">TRACK · COLLABORATE · RESOLVE</p>
+        </aside>
+
+        <main class="auth-main">
+            <section class="auth-card">
+                <span class="auth-label">Get started</span>
+                <h2>Create your account</h2>
+                <p class="auth-subtitle">
+                    Join BugFlow to manage and track software issues.
+                </p>
+
+                <form id="registerForm">
+                    <div class="form-group">
+                        <label for="full_name">Full name</label>
+                        <input
+                            id="full_name"
+                            autocomplete="name"
+                            placeholder="Your full name"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email address</label>
+                        <input
+                            id="email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="you@example.com"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input
+                            id="password"
+                            type="password"
+                            minlength="8"
+                            autocomplete="new-password"
+                            placeholder="At least 8 characters"
+                            required
+                        >
+                    </div>
+
+                    <button class="primary-btn" type="submit">
+                        Create Account
+                    </button>
+                </form>
+
+                <p id="message" class="auth-message" role="status"></p>
+
+                <div class="auth-footer">
+                    Already have an account?
+                    <a href="/">Sign In</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById("registerForm");
+        const message = document.getElementById("message");
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            message.textContent = "Creating your account...";
+
+            try {
+                const response = await fetch("/api/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        full_name: document.getElementById("full_name").value,
+                        email: document.getElementById("email").value,
+                        password: document.getElementById("password").value
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || "Registration failed.");
+                }
+
+                message.textContent =
+                    `${data.message} Assigned role: ${data.role}.`;
+
+                form.reset();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        });
+    </script>
+</body>
+</html>

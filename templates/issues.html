@@ -1,0 +1,907 @@
+
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h1 id="issuesHeading">Issues</h1>
+        <p>Report, prioritize, assign and collaborate on software issues.</p>
+    </div>
+    <button class="btn" id="createButton" type="button">
+        + Create Issue
+    </button>
+</div>
+
+<div id="issueMessage" class="message" role="status" hidden></div>
+
+<div class="toolbar">
+    <input class="search" id="searchInput" type="search"
+           placeholder="Search by BUG ID, title, project, status, module...">
+    <span class="muted" id="recordCount">Loading...</span>
+</div>
+
+<section class="panel bf-issues-panel">
+    <div class="table-wrap">
+        <table class="bf-issues-table">
+            <thead>
+                <tr>
+                    <th>Bug ID</th>
+                    <th>Issue</th>
+                    <th>Project</th>
+                    <th>Type</th>
+                    <th>Severity</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Affected Module</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="issueRows">
+                <tr>
+                    <td colspan="9" class="empty">
+                        Loading issues...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+
+
+<dialog id="issueDialog" class="bf-dialog">
+
+    <h2 id="dialogTitle">Create Issue</h2>
+
+    <form id="issueForm">
+
+        <input type="hidden" id="editingIssueId">
+
+        <div class="form-group">
+            <label for="issueTitle">Issue title *</label>
+            <input
+                id="issueTitle"
+                required
+                maxlength="200"
+                placeholder="Payment button not working">
+        </div>
+
+        <div class="form-group">
+            <label for="issueDescription">Description</label>
+            <textarea
+                id="issueDescription"
+                rows="3"
+                placeholder="Describe the issue and steps to reproduce it."></textarea>
+        </div>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label for="projectId">Project *</label>
+                <select id="projectId" required></select>
+            </div>
+
+            <div class="form-group">
+                <label for="issueType">Issue type *</label>
+                <select id="issueType" required>
+                    <option value="Bug">Bug</option>
+                    <option value="Feature Request">Feature Request</option>
+                    <option value="Enhancement">Enhancement</option>
+                    <option value="Technical Debt">Technical Debt</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="severity">Severity *</label>
+                <select id="severity" required>
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="priority">Priority *</label>
+                <select id="priority" required>
+                    <option value="P1">P1 - Fix immediately</option>
+                    <option value="P2">P2 - Fix soon</option>
+                    <option value="P3" selected>P3 - Fix when possible</option>
+                    <option value="P4">P4 - Low-priority fix</option>
+                </select>
+
+                <small id="priorityDescription" class="muted">
+                    Fix when possible
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="affectedModule">Affected module *</label>
+                <input
+                    id="affectedModule"
+                    required
+                    maxlength="150"
+                    placeholder="Login, Dashboard, Payment...">
+            </div>
+
+            <div class="form-group">
+                <label for="businessImpact">Business impact *</label>
+                <input
+                    id="businessImpact"
+                    required
+                    maxlength="500"
+                    placeholder="How does this affect users or the business?">
+            </div>
+
+        </div>
+
+        <div class="form-group" id="assigneeGroup">
+            <label for="assignedTo">Assign to developer</label>
+            <select id="assignedTo"></select>
+        </div>
+
+        <div class="actions">
+            <button class="btn secondary"
+                    id="cancelIssue"
+                    type="button">
+                Cancel
+            </button>
+
+            <button class="btn"
+                    type="submit"
+                    id="saveIssue">
+                Create Issue
+            </button>
+        </div>
+
+    </form>
+</dialog>
+
+
+
+<dialog id="assignDialog" class="bf-dialog bf-assign-dialog">
+
+    <h2>Assign Issue</h2>
+
+    <form id="assignForm">
+
+        <input type="hidden" id="assignIssueId">
+
+        <div class="form-group">
+            <label for="developerSelect">Developer</label>
+            <select id="developerSelect"></select>
+        </div>
+
+        <div class="actions">
+            <button type="button"
+                    class="btn secondary"
+                    id="cancelAssign">
+                Cancel
+            </button>
+
+            <button type="submit" class="btn">
+                Save Assignment
+            </button>
+        </div>
+
+    </form>
+</dialog>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+window.bugflowReady.then(async user => {
+
+    if (!user) return;
+
+    const role = user.role;
+
+    const createAllowed = [
+        "Admin",
+        "Project Manager",
+        "Developer",
+        "Tester"
+    ].includes(role);
+
+    const editAllowed = [
+        "Admin",
+        "Project Manager"
+    ].includes(role);
+
+    const WORKFLOW_NEXT = {
+        "Open": "In Progress",
+        "In Progress": "Testing",
+        "Testing": "Resolved",
+        "Resolved": "Closed",
+        "Closed": null
+    };
+
+    const rows = document.getElementById("issueRows");
+    const msg = document.getElementById("issueMessage");
+    const issueDialog = document.getElementById("issueDialog");
+    const assignDialog = document.getElementById("assignDialog");
+
+    const priorityDescriptions = {
+        P1: "Fix immediately",
+        P2: "Fix soon",
+        P3: "Fix when possible",
+        P4: "Low-priority fix"
+    };
+
+    document.getElementById("createButton").hidden = !createAllowed;
+
+    document.getElementById("assigneeGroup").hidden = !editAllowed;
+
+    let issues = [];
+    let projects = [];
+    let developers = [];
+
+
+    function showMessage(text, type = "") {
+
+        msg.textContent = text;
+        msg.className = `message ${type}`;
+        msg.hidden = false;
+    }
+
+
+    function codeFor(id) {
+        return `BUG${String(id).padStart(3, "0")}`;
+    }
+
+
+    function addOption(select, value, label) {
+
+        const option = document.createElement("option");
+
+        option.value = value;
+        option.textContent = label;
+
+        select.appendChild(option);
+    }
+
+
+    function textCell(row, text, className = "") {
+
+        const cell = document.createElement("td");
+
+        cell.textContent = text ?? "—";
+
+        if (className) {
+            cell.className = className;
+        }
+
+        row.appendChild(cell);
+
+        return cell;
+    }
+
+
+    function button(label, action, style = "btn small secondary") {
+
+        const element = document.createElement("button");
+
+        element.type = "button";
+        element.className = style;
+        element.textContent = label;
+
+        element.addEventListener("click", action);
+
+        return element;
+    }
+
+
+    function makeStatusPill(status) {
+
+        const pill = document.createElement("span");
+
+        pill.className = "pill " +
+            String(status || "").toLowerCase().replaceAll(" ", "-");
+
+        pill.textContent = status || "—";
+
+        return pill;
+    }
+
+
+    function makePriorityPill(value) {
+
+        const pill = document.createElement("span");
+
+        pill.className =
+            `bf-priority-pill bf-${String(value || "P3").toLowerCase()}`;
+
+        pill.textContent = value || "—";
+        pill.title = priorityDescriptions[value] || "";
+
+        return pill;
+    }
+
+
+    async function loadReferenceData() {
+
+        [projects, developers] = await Promise.all([
+            apiFetch("/api/projects"),
+            apiFetch("/api/developers")
+        ]);
+
+        const projectSelect = document.getElementById("projectId");
+        const assignedSelect = document.getElementById("assignedTo");
+        const developerSelect = document.getElementById("developerSelect");
+
+        projectSelect.replaceChildren();
+        assignedSelect.replaceChildren();
+        developerSelect.replaceChildren();
+
+        addOption(projectSelect, "", "Select project");
+        addOption(assignedSelect, "", "Unassigned");
+        addOption(developerSelect, "", "Unassigned");
+
+        for (const project of projects) {
+
+            addOption(
+                projectSelect,
+                project.project_id,
+                project.project_name
+            );
+        }
+
+        for (const developer of developers) {
+
+            const label =
+                `${developer.full_name} (${developer.email})`;
+
+            addOption(
+                assignedSelect,
+                developer.user_id,
+                label
+            );
+
+            addOption(
+                developerSelect,
+                developer.user_id,
+                label
+            );
+        }
+    }
+
+
+    function renderIssues() {
+
+        const term = document.getElementById("searchInput")
+            .value.trim().toLowerCase();
+
+        const filtered = issues.filter(issue => [
+
+            codeFor(issue.issue_id),
+            issue.title,
+            issue.description,
+            issue.project_name,
+            issue.issue_type,
+            issue.severity,
+            issue.priority,
+            issue.status,
+            issue.assigned_to_name,
+            issue.affected_module,
+            issue.business_impact
+
+        ].join(" ").toLowerCase().includes(term));
+
+
+        document.getElementById("recordCount").textContent =
+            `${filtered.length} issues`;
+
+        rows.replaceChildren();
+
+
+        if (!filtered.length) {
+
+            const row = document.createElement("tr");
+
+            const cell = textCell(
+                row,
+                term
+                    ? "No issues match your search."
+                    : "No issues found.",
+                "empty"
+            );
+
+            cell.colSpan = 9;
+
+            rows.appendChild(row);
+
+            return;
+        }
+
+
+        for (const issue of filtered) {
+
+            const row = document.createElement("tr");
+
+
+            const idCell = textCell(row, "", "code-id");
+
+            const idLink = document.createElement("a");
+
+            idLink.href = `/issues/${issue.issue_id}`;
+
+            idLink.textContent =
+                issue.issue_code || codeFor(issue.issue_id);
+
+            idLink.className = "bf-issue-link";
+
+            idCell.appendChild(idLink);
+
+
+            const titleCell = textCell(row, "", "title-cell");
+
+            const title = document.createElement("span");
+
+            title.className = "issue-title-text";
+            title.textContent = issue.title;
+
+            const desc = document.createElement("span");
+
+            desc.className = "issue-description-preview";
+
+            desc.textContent = (issue.description || "")
+                .replace(/\s+/g, " ").trim();
+
+            titleCell.append(title, desc);
+
+
+            textCell(row, issue.project_name);
+            textCell(row, issue.issue_type || "Bug");
+            textCell(row, issue.severity || "Medium");
+
+
+            const priorityCell = document.createElement("td");
+
+            priorityCell.appendChild(
+                makePriorityPill(issue.priority)
+            );
+
+            row.appendChild(priorityCell);
+
+
+            const statusCell = document.createElement("td");
+
+            statusCell.appendChild(
+                makeStatusPill(issue.status)
+            );
+
+            const nextStatus = WORKFLOW_NEXT[issue.status];
+
+            const transitionInfo = document.createElement("small");
+
+            transitionInfo.className = "bf-next-transition";
+
+            transitionInfo.textContent = nextStatus
+                ? `Next: ${nextStatus}`
+                : "Final status";
+
+            statusCell.appendChild(transitionInfo);
+
+            row.appendChild(statusCell);
+
+
+            textCell(row, issue.affected_module || "—");
+
+
+            const actions = textCell(row, "");
+
+            actions.className = "actions";
+
+
+            if (nextStatus) {
+
+                actions.appendChild(
+                    button(
+                        `Move to ${nextStatus}`,
+                        () => updateStatus(issue, nextStatus),
+                        "btn small bf-workflow-action"
+                    )
+                );
+
+            } else {
+
+                const finalLabel = document.createElement("span");
+
+                finalLabel.className = "bf-final-status";
+                finalLabel.textContent = "✓ Completed";
+
+                actions.appendChild(finalLabel);
+            }
+
+
+            if (editAllowed) {
+
+                actions.appendChild(
+                    button("Edit", () => openEdit(issue))
+                );
+
+                actions.appendChild(
+                    button("Assign", () => {
+
+                        document.getElementById("assignIssueId").value =
+                            issue.issue_id;
+
+                        document.getElementById("developerSelect").value =
+                            issue.assigned_to || "";
+
+                        assignDialog.showModal();
+                    })
+                );
+            }
+
+
+            if (role === "Admin") {
+
+                actions.appendChild(
+                    button(
+                        "Delete",
+                        async () => {
+
+                            if (!confirm(
+                                `Delete ${codeFor(issue.issue_id)}: ${issue.title}?`
+                            )) {
+                                return;
+                            }
+
+                            try {
+
+                                const result = await apiFetch(
+                                    `/api/issues/${issue.issue_id}`,
+                                    {
+                                        method: "DELETE"
+                                    }
+                                );
+
+                                showMessage(result.message, "success");
+
+                                await loadIssues();
+
+                            } catch (error) {
+
+                                showMessage(error.message, "error");
+                            }
+                        },
+                        "btn small danger"
+                    )
+                );
+            }
+
+            rows.appendChild(row);
+        }
+    }
+
+
+    async function updateStatus(issue, nextStatus) {
+
+        const allowedNext = WORKFLOW_NEXT[issue.status];
+
+        if (nextStatus !== allowedNext) {
+
+            showMessage(
+                `Invalid transition from ${issue.status} to ${nextStatus}.`,
+                "error"
+            );
+
+            return;
+        }
+
+        const confirmed = confirm(
+            `Move ${codeFor(issue.issue_id)} from ` +
+            `${issue.status} to ${nextStatus}?`
+        );
+
+        if (!confirmed) return;
+
+        try {
+
+            const result = await apiFetch(
+                `/api/issues/${issue.issue_id}/status`,
+                {
+                    method: "PUT",
+                    body: JSON.stringify({
+                        status: nextStatus
+                    })
+                }
+            );
+
+            showMessage(result.message, "success");
+
+            await loadIssues();
+
+        } catch (error) {
+
+            showMessage(error.message, "error");
+
+            await loadIssues();
+        }
+    }
+
+
+    async function loadIssues() {
+
+        issues = await apiFetch("/api/issues");
+
+        renderIssues();
+    }
+
+
+    function updatePriorityDescription() {
+
+        const value = document.getElementById("priority").value;
+
+        document.getElementById("priorityDescription").textContent =
+            priorityDescriptions[value] || "";
+    }
+
+
+    function resetForm() {
+
+        document.getElementById("issueForm").reset();
+
+        document.getElementById("editingIssueId").value = "";
+
+        document.getElementById("dialogTitle").textContent =
+            "Create Issue";
+
+        document.getElementById("saveIssue").textContent =
+            "Create Issue";
+
+        document.getElementById("priority").value = "P3";
+
+        updatePriorityDescription();
+
+        document.getElementById("assigneeGroup").hidden = !editAllowed;
+    }
+
+
+    function openEdit(issue) {
+
+        resetForm();
+
+        document.getElementById("editingIssueId").value =
+            issue.issue_id;
+
+        document.getElementById("issueTitle").value =
+            issue.title;
+
+        document.getElementById("issueDescription").value =
+            issue.description || "";
+
+        document.getElementById("projectId").value =
+            issue.project_id;
+
+        document.getElementById("issueType").value =
+            issue.issue_type || "Bug";
+
+        document.getElementById("severity").value =
+            issue.severity || "Medium";
+
+        document.getElementById("priority").value =
+            issue.priority || "P3";
+
+        document.getElementById("affectedModule").value =
+            issue.affected_module || "";
+
+        document.getElementById("businessImpact").value =
+            issue.business_impact || "";
+
+        document.getElementById("assigneeGroup").hidden = true;
+
+        document.getElementById("dialogTitle").textContent =
+            "Edit Issue";
+
+        document.getElementById("saveIssue").textContent =
+            "Save Changes";
+
+        updatePriorityDescription();
+
+        issueDialog.showModal();
+    }
+
+
+    document.getElementById("createButton")
+        .addEventListener("click", () => {
+
+            resetForm();
+
+            issueDialog.showModal();
+        });
+
+
+    document.getElementById("cancelIssue")
+        .addEventListener("click", () => {
+            issueDialog.close();
+        });
+
+
+    document.getElementById("cancelAssign")
+        .addEventListener("click", () => {
+            assignDialog.close();
+        });
+
+
+    document.getElementById("searchInput")
+        .addEventListener("input", renderIssues);
+
+
+    document.getElementById("priority")
+        .addEventListener("change", updatePriorityDescription);
+
+
+    document.getElementById("issueForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const id = document.getElementById("editingIssueId").value;
+
+            const payload = {
+
+                title: document.getElementById("issueTitle")
+                    .value.trim(),
+
+                description: document.getElementById("issueDescription")
+                    .value.trim(),
+
+                project_id: Number(
+                    document.getElementById("projectId").value
+                ),
+
+                issue_type: document.getElementById("issueType").value,
+
+                severity: document.getElementById("severity").value,
+
+                priority: document.getElementById("priority").value,
+
+                affected_module: document.getElementById("affectedModule")
+                    .value.trim(),
+
+                business_impact: document.getElementById("businessImpact")
+                    .value.trim()
+            };
+
+
+            if (
+                !payload.title ||
+                !payload.project_id ||
+                !payload.affected_module ||
+                !payload.business_impact
+            ) {
+
+                showMessage(
+                    "Complete all required issue fields.",
+                    "error"
+                );
+
+                return;
+            }
+
+
+            if (!id && editAllowed) {
+
+                const assigned =
+                    document.getElementById("assignedTo").value;
+
+                payload.assigned_to = assigned
+                    ? Number(assigned)
+                    : null;
+            }
+
+
+            const saveButton = document.getElementById("saveIssue");
+
+            saveButton.disabled = true;
+
+            try {
+
+                const result = id
+
+                    ? await apiFetch(`/api/issues/${id}`, {
+                        method: "PUT",
+                        body: JSON.stringify(payload)
+                    })
+
+                    : await apiFetch("/api/issues", {
+                        method: "POST",
+                        body: JSON.stringify(payload)
+                    });
+
+
+                issueDialog.close();
+
+                showMessage(result.message, "success");
+
+                resetForm();
+
+                await loadIssues();
+
+            } catch (error) {
+
+                showMessage(error.message, "error");
+
+            } finally {
+
+                saveButton.disabled = false;
+            }
+        });
+
+
+    document.getElementById("assignForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const id =
+                document.getElementById("assignIssueId").value;
+
+            const selected =
+                document.getElementById("developerSelect").value;
+
+            try {
+
+                const result = await apiFetch(
+                    `/api/issues/${id}/assign`,
+                    {
+                        method: "PUT",
+                        body: JSON.stringify({
+                            assigned_to: selected
+                                ? Number(selected)
+                                : null
+                        })
+                    }
+                );
+
+                assignDialog.close();
+
+                showMessage(result.message, "success");
+
+                await loadIssues();
+
+            } catch (error) {
+
+                showMessage(error.message, "error");
+            }
+        });
+
+
+    try {
+
+        await loadReferenceData();
+
+        await loadIssues();
+
+        updatePriorityDescription();
+
+        const editId = new URLSearchParams(
+            window.location.search
+        ).get("edit");
+
+        if (editId && editAllowed) {
+
+            const target = issues.find(
+                item => String(item.issue_id) === editId
+            );
+
+            if (target) {
+                openEdit(target);
+            }
+        }
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+
+});
+</script>
+
+{% endblock %}

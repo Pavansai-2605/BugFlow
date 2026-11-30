@@ -1,0 +1,53 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BugFlow | {{ page_name|default("Workspace") }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body
+    data-page="{{ page_name|default('Dashboard') }}"
+    data-expected-role="{{ expected_role|default('') }}"
+>
+<div class="app-layout">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="bug">🐞</span>
+            <span>BugFlow</span>
+        </div>
+
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-list" id="sidebarNav" aria-label="Main navigation">
+            <span class="muted">Loading menu...</span>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="nav-label">ACCOUNT</div>
+            <a class="nav-item" href="/settings">⚙ Settings</a>
+            <button class="nav-item" id="logoutButton" type="button">
+                ↪ Log out
+            </button>
+        </div>
+    </aside>
+
+    <main class="main-area">
+        <header class="topbar">
+            <strong class="topbar-title">
+                {{ page_name|default("Software Issue Tracking Platform") }}
+            </strong>
+            <span class="topbar-user" id="userBadge">Loading account...</span>
+        </header>
+
+        <section class="content">
+            <div id="globalMessage" class="message" role="status" hidden></div>
+            {% block content %}{% endblock %}
+        </section>
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

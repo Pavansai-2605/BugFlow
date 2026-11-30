@@ -1,0 +1,1453 @@
+
+{% extends "layout.html" %}
+
+{% block content %}
+
+<div id="sprintsPage"
+     class="bf-sprints-page"
+     data-initial-view="{{ initial_view|default('board') }}">
+
+    <div class="bf-sprint-topbar">
+
+        <div>
+            <div class="bf-breadcrumb">
+                <a href="/sprints">Sprints</a>
+                <span>›</span>
+                <strong id="sprintBreadcrumb">Sprint Board</strong>
+            </div>
+
+            <h1>Sprint Planning</h1>
+
+            <p>Organize issues and track development progress.</p>
+        </div>
+
+        <div class="bf-sprint-actions">
+
+            <select id="sprintSelector">
+                <option value="">Loading sprints...</option>
+            </select>
+
+            <button class="btn" id="createSprintButton" type="button">
+                + Create Sprint
+            </button>
+
+            <button class="btn secondary" id="editSprintButton"
+                    type="button" hidden>
+                Edit Sprint
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <div id="sprintMessage" class="message" role="status" hidden></div>
+
+
+    <section id="noSprintState" class="panel bf-no-sprint" hidden>
+
+        <div class="bf-no-sprint-icon">◷</div>
+
+        <h2>No Sprints Available</h2>
+
+        <p>
+            Create a sprint to organize your project issues into
+            a structured development cycle.
+        </p>
+
+        <button class="btn" id="emptyCreateSprint" type="button">
+            Create Your First Sprint
+        </button>
+
+    </section>
+
+
+    <section id="sprintWorkspace" hidden>
+
+        <div class="panel bf-sprint-summary">
+
+            <div class="bf-sprint-info">
+
+                <div class="bf-sprint-name-line">
+
+                    <h2 id="sprintName">Sprint</h2>
+
+                    <span id="sprintStatusBadge"
+                          class="bf-sprint-status">
+                        Active
+                    </span>
+
+                </div>
+
+                <p id="sprintDates">—</p>
+
+                <p id="sprintGoal">No sprint goal provided.</p>
+
+            </div>
+
+
+            <div class="bf-sprint-stats">
+
+                <div class="bf-sprint-stat">
+                    <span>Total Issues</span>
+                    <strong id="totalIssues">0</strong>
+                </div>
+
+                <div class="bf-sprint-stat">
+                    <span>Completed</span>
+                    <strong class="bf-stat-green" id="completedIssues">
+                        0
+                    </strong>
+                </div>
+
+                <div class="bf-sprint-stat">
+                    <span>In Progress</span>
+                    <strong class="bf-stat-amber" id="inProgressIssues">
+                        0
+                    </strong>
+                </div>
+
+                <div class="bf-sprint-stat">
+                    <span>Remaining</span>
+                    <strong class="bf-stat-blue" id="remainingIssues">
+                        0
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <nav class="bf-sprint-tabs">
+
+            <button class="bf-sprint-tab active"
+                    type="button"
+                    data-sprint-tab="board">
+                ▦ Sprint Board
+            </button>
+
+            <button class="bf-sprint-tab"
+                    type="button"
+                    data-sprint-tab="backlog">
+                ▤ Backlog
+            </button>
+
+            <button class="bf-sprint-tab"
+                    type="button"
+                    data-sprint-tab="details">
+                ◷ Sprint Details
+            </button>
+
+        </nav>
+
+
+        <section id="sprint-tab-board" class="bf-sprint-tab-panel">
+
+            <div class="bf-board-grid">
+
+                <section class="bf-board-column bf-backlog-column">
+
+                    <div class="bf-column-header">
+                        <h3>▤ Backlog</h3>
+                        <span class="bf-column-count" id="boardBacklogCount">
+                            0
+                        </span>
+                    </div>
+
+                    <div class="bf-backlog-toolbar">
+                        <input
+                            type="search"
+                            id="boardBacklogSearch"
+                            placeholder="Search backlog issues...">
+                    </div>
+
+                    <div id="boardBacklogList" class="bf-board-list">
+                        <p class="bf-muted">Loading backlog...</p>
+                    </div>
+
+                </section>
+
+
+                <section class="bf-board-column bf-todo-column">
+
+                    <div class="bf-column-header">
+                        <h3>◉ To Do</h3>
+                        <span class="bf-column-count" id="todoCount">0</span>
+                    </div>
+
+                    <div id="todoList" class="bf-board-list"></div>
+
+                </section>
+
+
+                <section class="bf-board-column bf-progress-column">
+
+                    <div class="bf-column-header">
+                        <h3>◷ In Progress</h3>
+                        <span class="bf-column-count"
+                              id="progressCount">0</span>
+                    </div>
+
+                    <div id="progressList" class="bf-board-list"></div>
+
+                </section>
+
+
+                <section class="bf-board-column bf-done-column">
+
+                    <div class="bf-column-header">
+                        <h3>✓ Done</h3>
+                        <span class="bf-column-count" id="doneCount">0</span>
+                    </div>
+
+                    <div id="doneList" class="bf-board-list"></div>
+
+                </section>
+
+            </div>
+
+        </section>
+
+
+        <section id="sprint-tab-backlog"
+                 class="bf-sprint-tab-panel"
+                 hidden>
+
+            <div class="panel bf-backlog-full">
+
+                <div class="bf-section-heading">
+
+                    <div>
+                        <h2>Product Backlog</h2>
+                        <p>
+                            Issues that have not been assigned to a sprint.
+                        </p>
+                    </div>
+
+                    <span class="bf-count-chip" id="fullBacklogCount">
+                        0 issues
+                    </span>
+
+                </div>
+
+                <input
+                    type="search"
+                    id="fullBacklogSearch"
+                    class="bf-backlog-search"
+                    placeholder="Search backlog...">
+
+                <div id="fullBacklogList" class="bf-full-backlog-list">
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <section id="sprint-tab-details"
+                 class="bf-sprint-tab-panel"
+                 hidden>
+
+            <div class="panel bf-sprint-detail-card">
+
+                <h2>Sprint Details</h2>
+
+                <div class="bf-sprint-detail-grid">
+
+                    <div>
+                        <span>Sprint Name</span>
+                        <strong id="detailSprintName">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Project</span>
+                        <strong id="detailSprintProject">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Start Date</span>
+                        <strong id="detailSprintStart">—</strong>
+                    </div>
+
+                    <div>
+                        <span>End Date</span>
+                        <strong id="detailSprintEnd">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Sprint Status</span>
+                        <strong id="detailSprintStatus">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Total Issues</span>
+                        <strong id="detailSprintIssues">—</strong>
+                    </div>
+
+                </div>
+
+                <div class="bf-sprint-goal-box">
+                    <span>Sprint Goal</span>
+                    <p id="detailSprintGoal">—</p>
+                </div>
+
+            </div>
+
+        </section>
+
+    </section>
+
+</div>
+    <section id="standaloneBacklogPage"
+             class="panel bf-backlog-full"
+             hidden>
+
+        <div class="bf-section-heading">
+            <div>
+                <h2>Project Backlog</h2>
+                <p>View issues that have not been assigned to a sprint.</p>
+            </div>
+
+            <span class="bf-count-chip" id="standaloneBacklogCount">
+                0 issues
+            </span>
+        </div>
+
+        <div class="bf-backlog-toolbar">
+
+            <div class="form-group">
+                <label for="standaloneBacklogProject">Select Project</label>
+                <select id="standaloneBacklogProject">
+                    <option value="">Loading projects...</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="backlogTargetSprintGroup">
+                <label for="standaloneBacklogTargetSprint">
+                    Add Issues to Sprint
+                </label>
+
+                <select id="standaloneBacklogTargetSprint">
+                    <option value="">Select Sprint</option>
+                </select>
+            </div>
+
+        </div>
+
+        <input
+            type="search"
+            id="standaloneBacklogSearch"
+            class="bf-backlog-search"
+            placeholder="Search by issue ID, title, severity or priority...">
+
+        <div id="standaloneBacklogList"
+             class="bf-full-backlog-list">
+        </div>
+
+    </section>
+
+
+<dialog id="sprintDialog" class="bf-sprint-dialog">
+
+    <h2 id="sprintDialogTitle">Create Sprint</h2>
+
+    <form id="sprintForm">
+
+        <div class="form-group">
+            <label for="sprintProject">Project *</label>
+            <select id="sprintProject" required></select>
+        </div>
+
+        <div class="form-group">
+            <label for="sprintNameInput">Sprint Name *</label>
+            <input
+                id="sprintNameInput"
+                type="text"
+                maxlength="150"
+                required
+                placeholder="Example: Sprint 1">
+        </div>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label for="sprintStartDate">Start Date *</label>
+                <input
+                    id="sprintStartDate"
+                    type="date"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="sprintEndDate">End Date *</label>
+                <input
+                    id="sprintEndDate"
+                    type="date"
+                    required>
+            </div>
+
+        </div>
+
+        <div class="form-group">
+            <label for="sprintGoalInput">Sprint Goal</label>
+            <textarea
+                id="sprintGoalInput"
+                rows="3"
+                maxlength="2000"
+                placeholder="Describe what the team aims to complete.">
+            </textarea>
+        </div>
+
+        <div class="actions">
+
+            <button type="button"
+                    class="btn secondary"
+                    id="cancelSprint">
+                Cancel
+            </button>
+
+            <button type="submit"
+                    class="btn"
+                    id="saveSprintButton">
+                Create Sprint
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+window.bugflowReady.then(async user => {
+
+    if (!user) return;
+
+    const role = user.role;
+
+    const canManageSprints = [
+        "Admin",
+        "Project Manager"
+    ].includes(role);
+
+    const priorities = {
+        P1: "Fix immediately",
+        P2: "Fix soon",
+        P3: "Fix when possible",
+        P4: "Low-priority fix"
+    };
+
+    const transitions = {
+        "Open": "In Progress",
+        "In Progress": "Testing",
+        "Testing": "Resolved",
+        "Resolved": "Closed",
+        "Closed": null
+    };
+
+    const initialView = document.getElementById(
+    "sprintsPage"
+).dataset.initialView;
+
+let projects = [];
+let sprints = [];
+let currentSprint = null;
+let board = null;
+let backlog = [];
+let standaloneBacklog = [];
+let editingSprint = false;
+
+    const message = document.getElementById("sprintMessage");
+
+    const sprintSelector = document.getElementById("sprintSelector");
+
+    const workspace = document.getElementById("sprintWorkspace");
+
+    const noSprint = document.getElementById("noSprintState");
+
+    const sprintDialog = document.getElementById("sprintDialog");
+
+
+    document.getElementById("createSprintButton").hidden =
+        !canManageSprints;
+
+    document.getElementById("emptyCreateSprint").hidden =
+        !canManageSprints;
+
+    document.getElementById("editSprintButton").hidden =
+        !canManageSprints;
+
+
+    function showMessage(text, type = "") {
+        message.textContent = text;
+        message.className = `message ${type}`;
+        message.hidden = false;
+    }
+
+
+    function make(tag, className = "", text = "") {
+
+        const node = document.createElement(tag);
+
+        if (className) node.className = className;
+
+        node.textContent = text;
+
+        return node;
+    }
+
+
+    function addOption(select, value, label) {
+
+        const option = document.createElement("option");
+
+        option.value = value;
+        option.textContent = label;
+
+        select.appendChild(option);
+    }
+
+
+    function displayDate(value) {
+
+        if (!value) return "—";
+
+        const date = new Date(`${value}T00:00:00`);
+
+        return date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
+    }
+
+
+    function dateRange(start, end) {
+
+        return `${displayDate(start)} — ${displayDate(end)}`;
+    }
+
+
+    function daysBetween(start, end) {
+
+        const a = new Date(`${start}T00:00:00`);
+        const b = new Date(`${end}T00:00:00`);
+
+        return Math.max(
+            1,
+            Math.round((b - a) / 86400000) + 1
+        );
+    }
+
+
+    function activateSprintTab(name) {
+
+        document.querySelectorAll(".bf-sprint-tab").forEach(tab => {
+
+            tab.classList.toggle(
+                "active",
+                tab.dataset.sprintTab === name
+            );
+
+        });
+
+        document.querySelectorAll(".bf-sprint-tab-panel")
+            .forEach(panel => {
+
+                panel.hidden =
+                    panel.id !== `sprint-tab-${name}`;
+
+            });
+
+        if (name === "backlog") {
+            loadBacklog();
+        }
+    }
+
+
+    document.querySelectorAll(".bf-sprint-tab").forEach(tab => {
+
+        tab.addEventListener("click", () => {
+            activateSprintTab(tab.dataset.sprintTab);
+        });
+
+    });
+
+
+
+    async function loadProjects() {
+
+    projects = await apiFetch("/api/projects");
+
+    const sprintProject = document.getElementById("sprintProject");
+
+    sprintProject.replaceChildren();
+
+    addOption(sprintProject, "", "Select project");
+
+    projects.forEach(project => {
+        addOption(
+            sprintProject,
+            project.project_id,
+            project.project_name
+        );
+    });
+
+    const backlogProject = document.getElementById(
+        "standaloneBacklogProject"
+    );
+
+    backlogProject.replaceChildren();
+
+    if (!projects.length) {
+        addOption(backlogProject, "", "No projects available");
+        return;
+    }
+
+    projects.forEach(project => {
+        addOption(
+            backlogProject,
+            project.project_id,
+            project.project_name
+        );
+    });
+
+    backlogProject.addEventListener("change", () => {
+        loadStandaloneBacklog().catch(error => {
+            showMessage(error.message, "error");
+        });
+    });
+}
+
+
+
+    async function loadSprints(preferredId = null) {
+
+    sprints = await apiFetch("/api/sprints");
+
+    sprintSelector.replaceChildren();
+
+    const targetSprint = document.getElementById(
+        "standaloneBacklogTargetSprint"
+    );
+
+    targetSprint.replaceChildren();
+
+    addOption(
+        targetSprint,
+        "",
+        sprints.length ? "Select target sprint" : "No sprints available"
+    );
+
+    sprints.forEach(sprint => {
+        addOption(
+            targetSprint,
+            sprint.sprint_id,
+            `${sprint.sprint_name} · ${sprint.project_name}`
+        );
+    });
+
+    targetSprint.disabled = sprints.length === 0;
+
+    if (!sprints.length) {
+
+        currentSprint = null;
+
+        workspace.hidden = true;
+        noSprint.hidden = false;
+
+        addOption(
+            sprintSelector,
+            "",
+            "No sprints available"
+        );
+
+        return;
+    }
+
+    noSprint.hidden = true;
+    workspace.hidden = false;
+
+    addOption(
+        sprintSelector,
+        "",
+        "Select Sprint"
+    );
+
+    sprints.forEach(sprint => {
+
+        addOption(
+            sprintSelector,
+            sprint.sprint_id,
+            `${sprint.sprint_name} · ${sprint.project_name}`
+        );
+
+    });
+
+    const requestedId =
+        preferredId || currentSprint?.sprint_id;
+
+    const selectedSprint = sprints.find(
+        sprint => String(sprint.sprint_id) === String(requestedId)
+    ) || sprints[0];
+
+    sprintSelector.value = String(selectedSprint.sprint_id);
+
+    await loadSprint(selectedSprint.sprint_id);
+}
+
+
+    async function loadSprint(sprintId) {
+
+        board = await apiFetch(`/api/sprints/${sprintId}`);
+
+        currentSprint = board.sprint;
+
+        renderSprintSummary();
+
+        renderSprintStats();
+
+        renderBoard();
+
+        renderSprintDetails();
+
+        await loadBacklog();
+    }
+
+
+    function renderSprintSummary() {
+
+        const s = currentSprint;
+
+        document.getElementById("sprintBreadcrumb").textContent =
+            s.sprint_name;
+
+        document.getElementById("sprintName").textContent =
+            s.sprint_name;
+
+        document.getElementById("sprintDates").textContent =
+            `${dateRange(s.start_date, s.end_date)} (${daysBetween(
+                s.start_date,
+                s.end_date
+            )} days)`;
+
+        document.getElementById("sprintGoal").textContent =
+            s.goal || "No sprint goal provided.";
+
+        const badge = document.getElementById("sprintStatusBadge");
+
+        badge.textContent = s.sprint_status;
+
+        badge.className =
+            `bf-sprint-status bf-sprint-${s.sprint_status.toLowerCase()}`;
+    }
+
+
+    function renderSprintStats() {
+
+        const stats = board.stats;
+
+        document.getElementById("totalIssues").textContent =
+            stats.total_issues;
+
+        document.getElementById("completedIssues").textContent =
+            stats.completed;
+
+        document.getElementById("inProgressIssues").textContent =
+            stats.in_progress;
+
+        document.getElementById("remainingIssues").textContent =
+            stats.remaining;
+    }
+
+
+    function renderSprintDetails() {
+
+        const s = currentSprint;
+
+        document.getElementById("detailSprintName").textContent =
+            s.sprint_name;
+
+        document.getElementById("detailSprintProject").textContent =
+            s.project_name;
+
+        document.getElementById("detailSprintStart").textContent =
+            displayDate(s.start_date);
+
+        document.getElementById("detailSprintEnd").textContent =
+            displayDate(s.end_date);
+
+        document.getElementById("detailSprintStatus").textContent =
+            s.sprint_status;
+
+        document.getElementById("detailSprintIssues").textContent =
+            board.stats.total_issues;
+
+        document.getElementById("detailSprintGoal").textContent =
+            s.goal || "No sprint goal provided.";
+    }
+
+
+    sprintSelector.addEventListener("change", async () => {
+
+        if (!sprintSelector.value) return;
+
+        try {
+            await loadSprint(Number(sprintSelector.value));
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+
+
+    function issueCard(issue, mode) {
+
+        const card = make("article", "bf-sprint-issue-card");
+
+        const title = make(
+            "a",
+            "bf-sprint-issue-title",
+            `${issue.issue_code}  ${issue.title}`
+        );
+
+        title.href = `/issues/${issue.issue_id}`;
+
+        card.appendChild(title);
+
+        const tags = make("div", "bf-sprint-tags");
+
+        tags.append(
+            make("span", "bf-tag bf-tag-type", issue.issue_type),
+            make(
+                "span",
+                `bf-tag bf-tag-${issue.severity.toLowerCase()}`,
+                issue.severity
+            ),
+            make(
+                "span",
+                `bf-tag bf-tag-${issue.priority.toLowerCase()}`,
+                issue.priority
+            )
+        );
+
+        card.appendChild(tags);
+
+        const assignee = make(
+            "div",
+            "bf-sprint-assignee",
+            issue.assigned_to_name || "Not Assigned"
+        );
+
+        card.appendChild(assignee);
+
+        if (
+    (mode === "backlog" || mode === "standalone") &&
+    canManageSprints
+) {
+
+    const addButton = make(
+        "button",
+        "bf-add-sprint-button",
+        "Add to Sprint"
+    );
+
+    addButton.type = "button";
+
+    addButton.addEventListener("click", () => {
+
+        let targetSprintId;
+
+        if (mode === "standalone") {
+            targetSprintId = Number(
+                document.getElementById(
+                    "standaloneBacklogTargetSprint"
+                ).value
+            );
+        } else {
+            targetSprintId = currentSprint?.sprint_id;
+        }
+
+        if (!targetSprintId) {
+            showMessage(
+                "Select a target sprint first.",
+                "error"
+            );
+            return;
+        }
+
+        addIssue(issue.issue_id, targetSprintId, mode);
+    });
+
+    card.appendChild(addButton);
+}
+
+
+        if (mode === "board") {
+
+            const next = transitions[issue.status];
+
+            if (next) {
+
+                const advanceButton = make(
+                    "button",
+                    "bf-advance-button",
+                    `Move to ${next} →`
+                );
+
+                advanceButton.type = "button";
+
+                advanceButton.addEventListener("click", () => {
+                    changeIssueStatus(issue, next);
+                });
+
+                card.appendChild(advanceButton);
+            }
+
+            const status = make(
+                "small",
+                "bf-card-status",
+                issue.status
+            );
+
+            card.appendChild(status);
+        }
+
+        return card;
+    }
+
+
+    function renderLane(containerId, items, lane) {
+
+        const container = document.getElementById(containerId);
+
+        container.replaceChildren();
+
+        if (!items.length) {
+
+            container.appendChild(
+                make(
+                    "div",
+                    "bf-lane-empty",
+                    "No issues in this column."
+                )
+            );
+
+            return;
+        }
+
+        items.forEach(issue => {
+
+            container.appendChild(
+                issueCard(issue, lane)
+            );
+
+        });
+    }
+
+
+
+    function renderBoard() {
+
+        const lanes = board.lanes;
+
+        renderLane("todoList", lanes.todo, "board");
+
+        renderLane(
+            "progressList",
+            lanes.in_progress,
+            "board"
+        );
+
+        renderLane("doneList", lanes.done, "board");
+
+        document.getElementById("todoCount").textContent =
+            lanes.todo.length;
+
+        document.getElementById("progressCount").textContent =
+            lanes.in_progress.length;
+
+        document.getElementById("doneCount").textContent =
+            lanes.done.length;
+    }
+
+
+
+    async function loadBacklog() {
+
+        if (!currentSprint) return;
+
+        backlog = await apiFetch(
+            `/api/projects/${currentSprint.project_id}/backlog`
+        );
+
+        renderBacklog();
+    }
+
+async function loadStandaloneBacklog() {
+
+    const projectId = Number(
+        document.getElementById(
+            "standaloneBacklogProject"
+        ).value
+    );
+
+    const list = document.getElementById(
+        "standaloneBacklogList"
+    );
+
+    if (!projectId) {
+        standaloneBacklog = [];
+        list.replaceChildren();
+
+        list.appendChild(
+            make("p", "bf-lane-empty", "Select a project.")
+        );
+
+        document.getElementById(
+            "standaloneBacklogCount"
+        ).textContent = "0 issues";
+
+        return;
+    }
+
+    list.replaceChildren();
+
+    list.appendChild(
+        make("p", "bf-muted", "Loading project backlog...")
+    );
+
+    standaloneBacklog = await apiFetch(
+        `/api/projects/${projectId}/backlog`
+    );
+
+    renderStandaloneBacklog();
+}
+
+
+function renderStandaloneBacklog() {
+
+    const list = document.getElementById(
+        "standaloneBacklogList"
+    );
+
+    const search = document.getElementById(
+        "standaloneBacklogSearch"
+    ).value.trim().toLowerCase();
+
+    list.replaceChildren();
+
+    const filtered = standaloneBacklog.filter(issue => {
+
+        const searchable = [
+            issue.issue_code,
+            issue.title,
+            issue.issue_type,
+            issue.severity,
+            issue.priority,
+            issue.affected_module
+        ].join(" ").toLowerCase();
+
+        return searchable.includes(search);
+    });
+
+    document.getElementById(
+        "standaloneBacklogCount"
+    ).textContent = `${filtered.length} issues`;
+
+    if (!filtered.length) {
+
+        list.appendChild(
+            make(
+                "p",
+                "bf-lane-empty",
+                "No unassigned backlog issues found for this project."
+            )
+        );
+
+        return;
+    }
+
+    filtered.forEach(issue => {
+        list.appendChild(
+            issueCard(issue, "standalone")
+        );
+    });
+}
+
+
+document.getElementById("standaloneBacklogSearch")
+    .addEventListener("input", renderStandaloneBacklog);
+
+
+    function renderBacklog() {
+
+    const boardTerm = document.getElementById(
+        "boardBacklogSearch"
+    ).value.trim().toLowerCase();
+
+    const fullTerm = document.getElementById(
+        "fullBacklogSearch"
+    ).value.trim().toLowerCase();
+
+    function matches(issue, term) {
+
+        return [
+            issue.issue_code,
+            issue.title,
+            issue.issue_type,
+            issue.severity,
+            issue.priority,
+            issue.affected_module
+        ].join(" ").toLowerCase().includes(term);
+    }
+
+    const boardFiltered = backlog.filter(
+        issue => matches(issue, boardTerm)
+    );
+
+    const fullFiltered = backlog.filter(
+        issue => matches(issue, fullTerm)
+    );
+
+    document.getElementById("boardBacklogCount").textContent =
+        backlog.length;
+
+    document.getElementById("fullBacklogCount").textContent =
+        `${fullFiltered.length} issues`;
+
+    const boardList = document.getElementById("boardBacklogList");
+    const fullList = document.getElementById("fullBacklogList");
+
+    boardList.replaceChildren();
+    fullList.replaceChildren();
+
+    if (!boardFiltered.length) {
+        boardList.appendChild(
+            make("p", "bf-lane-empty", "No backlog issues found.")
+        );
+    } else {
+        boardFiltered.forEach(issue => {
+            boardList.appendChild(issueCard(issue, "backlog"));
+        });
+    }
+
+    if (!fullFiltered.length) {
+        fullList.appendChild(
+            make("p", "bf-lane-empty", "No backlog issues found.")
+        );
+    } else {
+        fullFiltered.forEach(issue => {
+            fullList.appendChild(issueCard(issue, "backlog"));
+        });
+    }
+}
+
+
+    document.getElementById("boardBacklogSearch")
+        .addEventListener("input", renderBacklog);
+
+    document.getElementById("fullBacklogSearch")
+        .addEventListener("input", renderBacklog);
+
+
+
+    async function addIssue(
+    issueId,
+    sprintId = currentSprint?.sprint_id,
+    mode = "backlog"
+) {
+
+    if (!sprintId) {
+        showMessage("Please select a sprint first.", "error");
+        return;
+    }
+
+    try {
+
+        const result = await apiFetch(
+            `/api/sprints/${sprintId}/issues`,
+            {
+                method: "POST",
+                body: JSON.stringify({
+                    issue_id: issueId
+                })
+            }
+        );
+
+        showMessage(
+            result.message || "Issue added to sprint.",
+            "success"
+        );
+
+        if (mode === "standalone") {
+
+            await loadStandaloneBacklog();
+
+        } else {
+
+            await loadSprint(sprintId);
+        }
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+    }
+}
+
+
+
+    async function changeIssueStatus(issue, nextStatus) {
+
+        const allowed = transitions[issue.status];
+
+        if (allowed !== nextStatus) {
+
+            showMessage(
+                `Invalid transition: ${issue.status} → ${nextStatus}`,
+                "error"
+            );
+
+            return;
+        }
+
+        try {
+
+            const result = await apiFetch(
+                `/api/issues/${issue.issue_id}/status`,
+                {
+                    method: "PUT",
+                    body: JSON.stringify({
+                        status: nextStatus
+                    })
+                }
+            );
+
+            showMessage(result.message, "success");
+
+            await loadSprint(currentSprint.sprint_id);
+
+        } catch (error) {
+
+            showMessage(error.message, "error");
+        }
+    }
+
+
+
+    function openCreateSprint() {
+
+        editingSprint = false;
+
+        document.getElementById("sprintForm").reset();
+
+        document.getElementById("sprintDialogTitle").textContent =
+            "Create Sprint";
+
+        document.getElementById("saveSprintButton").textContent =
+            "Create Sprint";
+
+        document.getElementById("sprintProject").disabled = false;
+
+        sprintDialog.showModal();
+    }
+
+
+    function openEditSprint() {
+
+        if (!currentSprint || !canManageSprints) return;
+
+        editingSprint = true;
+
+        document.getElementById("sprintDialogTitle").textContent =
+            "Edit Sprint";
+
+        document.getElementById("saveSprintButton").textContent =
+            "Save Changes";
+
+        document.getElementById("sprintProject").value =
+            currentSprint.project_id;
+
+        document.getElementById("sprintProject").disabled = true;
+
+        document.getElementById("sprintNameInput").value =
+            currentSprint.sprint_name;
+
+        document.getElementById("sprintStartDate").value =
+            currentSprint.start_date;
+
+        document.getElementById("sprintEndDate").value =
+            currentSprint.end_date;
+
+        document.getElementById("sprintGoalInput").value =
+            currentSprint.goal || "";
+
+        sprintDialog.showModal();
+    }
+
+
+    document.getElementById("createSprintButton")
+        .addEventListener("click", openCreateSprint);
+
+    document.getElementById("emptyCreateSprint")
+        .addEventListener("click", openCreateSprint);
+
+    document.getElementById("editSprintButton")
+        .addEventListener("click", openEditSprint);
+
+    document.getElementById("cancelSprint")
+        .addEventListener("click", () => {
+
+            sprintDialog.close();
+
+            document.getElementById("sprintProject").disabled = false;
+        });
+
+
+    document.getElementById("sprintForm")
+        .addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            const payload = {
+
+                project_id: Number(
+                    document.getElementById("sprintProject").value
+                ),
+
+                sprint_name: document.getElementById("sprintNameInput")
+                    .value.trim(),
+
+                start_date: document.getElementById("sprintStartDate").value,
+
+                end_date: document.getElementById("sprintEndDate").value,
+
+                goal: document.getElementById("sprintGoalInput")
+                    .value.trim()
+            };
+
+
+            if (
+                !payload.sprint_name ||
+                !payload.project_id ||
+                !payload.start_date ||
+                !payload.end_date
+            ) {
+                showMessage(
+                    "Complete all required sprint fields.",
+                    "error"
+                );
+
+                return;
+            }
+
+            if (payload.end_date < payload.start_date) {
+
+                showMessage(
+                    "End date must be on or after start date.",
+                    "error"
+                );
+
+                return;
+            }
+
+
+            const button = document.getElementById("saveSprintButton");
+
+            button.disabled = true;
+
+            try {
+
+                let result;
+
+                if (editingSprint) {
+
+                    result = await apiFetch(
+                        `/api/sprints/${currentSprint.sprint_id}`,
+                        {
+                            method: "PUT",
+                            body: JSON.stringify(payload)
+                        }
+                    );
+
+                } else {
+
+                    result = await apiFetch(
+                        "/api/sprints",
+                        {
+                            method: "POST",
+                            body: JSON.stringify(payload)
+                        }
+                    );
+                }
+
+                sprintDialog.close();
+
+                document.getElementById("sprintProject").disabled = false;
+
+                showMessage(result.message, "success");
+
+                await loadSprints(
+                    result.sprint_id || currentSprint?.sprint_id
+                );
+
+            } catch (error) {
+
+                showMessage(error.message, "error");
+
+            } finally {
+
+                button.disabled = false;
+            }
+        });
+
+
+
+try {
+
+    await loadProjects();
+
+    await loadSprints();
+
+    if (initialView === "backlog") {
+
+        workspace.hidden = true;
+        noSprint.hidden = true;
+
+        document.getElementById(
+            "standaloneBacklogPage"
+        ).hidden = false;
+
+        await loadStandaloneBacklog();
+
+    } else {
+
+        document.getElementById(
+            "standaloneBacklogPage"
+        ).hidden = true;
+
+        if (currentSprint) {
+            activateSprintTab("board");
+        }
+    }
+
+} catch (error) {
+
+    console.error("Sprint workspace loading failed:", error);
+
+    showMessage(
+        error.message || "Could not load sprint workspace.",
+        "error"
+    );
+}
+
+});
+</script>
+
+{% endblock %}

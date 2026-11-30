@@ -1,0 +1,194 @@
+
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <h1>Database Tables</h1>
+        <p>View the current BugFlow records stored in PostgreSQL.</p>
+    </div>
+    <span class="pill">PostgreSQL · bugflow_db</span>
+</div>
+
+<div class="data-cards" id="dataCounts"></div>
+
+<div id="dbMessage" class="message" role="status" hidden></div>
+
+<div class="tabs" id="dbTabs">
+    <button class="tab-button active" data-table="users">Users</button>
+    <button class="tab-button" data-table="projects">Projects</button>
+    <button class="tab-button" data-table="issues">Issues</button>
+    <button class="tab-button" data-table="workflow_states">Workflow States</button>
+</div>
+
+<section class="panel">
+    <div class="panel-heading">
+        <h2 id="tableTitle">Users</h2>
+        <span id="tableCount"></span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody">
+                <tr><td class="empty">Loading database records...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.bugflowReady.then(async user => {
+    if (!user) return;
+
+    const message = document.getElementById("dbMessage");
+    const head = document.getElementById("tableHead");
+    const body = document.getElementById("tableBody");
+
+    if (user.role !== "Admin") {
+        message.textContent = "Only Admin can access the database overview.";
+        message.className = "message error";
+        message.hidden = false;
+        return;
+    }
+
+    let databaseData;
+
+    function showMessage(text) {
+        message.textContent = text;
+        message.className = "message error";
+        message.hidden = false;
+    }
+
+    function formatBug(id) {
+        return `BUG${String(id).padStart(3, "0")}`;
+    }
+
+    function renderTab(name) {
+        const configs = {
+            users: {
+                title: "Users",
+                columns: ["ID", "Name", "Email", "Role", "Created"],
+                rows: databaseData.users.map(r => [
+                    r.user_id, r.full_name, r.email, r.role,
+                    r.created_at ? r.created_at.slice(0, 10) : "—"
+                ])
+            },
+            projects: {
+                title: "Projects",
+                columns: ["ID", "Project Name", "Description", "Manager", "Created"],
+                rows: databaseData.projects.map(r => [
+                    r.project_id, r.project_name, r.description,
+                    r.manager, r.created_at ? r.created_at.slice(0, 10) : "—"
+                ])
+            },
+            issues: {
+                title: "Issues",
+                columns: [
+                    "Issue ID", "Title", "Type", "Severity",
+                    "Priority", "Status", "Project", "Assigned To"
+                ],
+                rows: databaseData.issues.map(r => [
+                    formatBug(r.issue_id), r.title, r.issue_type,
+                    r.severity, r.priority, r.status, r.project_name,
+                    r.assigned_to_name
+                ])
+            },
+            workflow_states: {
+                title: "Workflow States",
+                columns: ["State ID", "State Name"],
+                rows: databaseData.workflow_states.map(r => [
+                    r.state_id, r.state_name
+                ])
+            }
+        };
+
+        const config = configs[name];
+        document.getElementById("tableTitle").textContent = config.title;
+        document.getElementById("tableCount").textContent =
+            `${config.rows.length} records`;
+
+        head.replaceChildren();
+        const headerRow = document.createElement("tr");
+
+        for (const label of config.columns) {
+            const th = document.createElement("th");
+            th.textContent = label;
+            headerRow.appendChild(th);
+        }
+        head.appendChild(headerRow);
+
+        body.replaceChildren();
+
+        for (const record of config.rows) {
+            const tr = document.createElement("tr");
+
+            for (const value of record) {
+                const td = document.createElement("td");
+                td.textContent = value ?? "—";
+                td.title = String(value ?? "");
+                tr.appendChild(td);
+            }
+
+            body.appendChild(tr);
+        }
+
+        if (config.rows.length === 0) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = config.columns.length;
+            td.className = "empty";
+            td.textContent = "No records found.";
+            tr.appendChild(td);
+            body.appendChild(tr);
+        }
+
+        document.querySelectorAll(".tab-button").forEach(button => {
+            button.classList.toggle(
+                "active",
+                button.dataset.table === name
+            );
+        });
+    }
+
+    try {
+        databaseData = await apiFetch("/api/database-overview");
+
+        const counts = databaseData.counts;
+        const cards = [
+            ["Users", counts.users],
+            ["Projects", counts.projects],
+            ["Issues", counts.issues],
+            ["Workflow States", counts.workflow_states]
+        ];
+
+        const countsElement = document.getElementById("dataCounts");
+        countsElement.replaceChildren();
+
+        for (const [label, value] of cards) {
+            const card = document.createElement("div");
+            card.className = "data-count";
+
+            const caption = document.createElement("span");
+            caption.textContent = label;
+
+            const amount = document.createElement("strong");
+            amount.textContent = value;
+
+            card.append(caption, amount);
+            countsElement.appendChild(card);
+        }
+
+        document.querySelectorAll(".tab-button").forEach(button => {
+            button.addEventListener("click", () => {
+                renderTab(button.dataset.table);
+            });
+        });
+
+        renderTab("users");
+    } catch (error) {
+        showMessage(error.message);
+    }
+});
+</script>
+{% endblock %}

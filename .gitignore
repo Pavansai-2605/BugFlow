@@ -1,0 +1,11 @@
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+.env
+uploads/
+.pytest_cache/
+.vscode/
+app_backup.py
+templates_backup.html
+bugflow_source_issues.csv
