@@ -3,7 +3,6 @@
 
     window.bugflowToken = getToken();
 
-    // -------------------- API HELPER --------------------
 
     window.apiFetch = async (url, options = {}) => {
         const headers = new Headers(options.headers || {});
@@ -46,7 +45,6 @@
     };
 
 
-    // -------------------- AUTHENTICATION AND NAVIGATION --------------------
 
     window.bugflowReady = (async () => {
         const token = getToken();
@@ -79,7 +77,6 @@
 
         const home = user.dashboard_url;
 
-        // -------------------- ROLE-BASED MENUS --------------------
 
         const commonSprintLinks = [
             ["Sprints", "/sprints"],
@@ -96,7 +93,9 @@ const menus = {
         ["Users", "/users"],
         ["Reports", "/reports"],
         ["Analytics", "/analytics"],
-        ["Database", "/database"]
+        ["Database", "/database"],
+        ["GitHub", "/github", "⑂"],
+        ["CI/CD", "/ci-cd", "⟳"]
     ],
 
     "Project Manager": [
@@ -105,7 +104,9 @@ const menus = {
         ["Issues", "/issues"],
         ...commonSprintLinks,
         ["Reports", "/reports"],
-        ["Analytics", "/analytics"]
+        ["Analytics", "/analytics"],
+        ["GitHub", "/github", "⑂"],
+        ["CI/CD", "/ci-cd", "⟳"]
     ],
 
     "Developer": [
@@ -114,7 +115,9 @@ const menus = {
         ...commonSprintLinks,
         ["Projects", "/projects"],
         ["Comments", "/comments"],
-        ["Analytics", "/analytics"]
+        ["Analytics", "/analytics"],
+        ["GitHub", "/github", "⑂"],
+        ["CI/CD", "/ci-cd", "⟳"]
     ],
 
     "Tester": [
@@ -123,12 +126,13 @@ const menus = {
         ...commonSprintLinks,
         ["My Tests", "/my-tests"],
         ["Reports", "/reports"],
-        ["Analytics", "/analytics"]
+        ["Analytics", "/analytics"],
+        ["GitHub", "/github", "⑂"],
+        ["CI/CD", "/ci-cd", "⟳"]
     ]
 };
 
 
-        // -------------------- USER DETAILS --------------------
 
         const userBadge = document.getElementById("userBadge");
 
@@ -137,7 +141,6 @@ const menus = {
         }
 
 
-        // -------------------- GENERATE SIDEBAR --------------------
 
         const nav = document.getElementById("sidebarNav");
 
@@ -182,7 +185,6 @@ const menus = {
     })();
 
 
-    // -------------------- LOGOUT --------------------
 
     document.getElementById("logoutButton")?.addEventListener("click", () => {
         sessionStorage.removeItem("bugflow_token");

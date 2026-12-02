@@ -101,6 +101,9 @@
                 <button type="button" class="bf-tab" data-tab="activity">
                     ◷ Activity History
                 </button>
+                <button type="button" class="bf-tab" data-tab="github">
+                    ⑂ GitHub (<span id="githubCommitCount">0</span>)
+                </button>
             </nav>
 
             <section class="bf-tab-panel" id="tab-details" hidden>
@@ -246,6 +249,40 @@
 
                 <div id="activityList" class="panel bf-full-activity"></div>
             </section>
+
+
+<section class="bf-tab-panel" id="tab-github" hidden>
+
+    <div class="bf-section-heading">
+        <div>
+            <h2>GitHub Development References</h2>
+            <p>Track code commits related to this issue.</p>
+        </div>
+
+        <button
+            type="button"
+            class="btn"
+            id="syncGithubButton">
+            Sync GitHub
+        </button>
+    </div>
+
+    <div
+        class="panel bf-content-card"
+        id="githubRepositoryInfo">
+        Loading repository information...
+    </div>
+
+    <div
+        id="githubCommitsList"
+        class="bf-comments-list">
+        <div class="panel bf-empty-state">
+            Loading GitHub commits...
+        </div>
+    </div>
+
+</section>
+
 
         </main>
 
@@ -478,7 +515,181 @@ window.bugflowReady.then(async user => {
         if (name === "activity") {
             loadActivities().catch(error => showMessage(error.message, "error"));
         }
+        if (name === "github") {
+            loadGithubCommits().catch(
+            error => showMessage(error.message, "error")
+        );
+        }
+
+
     }
+
+// -------------------- GITHUB COMMIT REFERENCES --------------------
+
+async function loadGithubCommits() {
+
+    const data = await apiFetch(
+        `/api/issues/${issueId}/github-commits`
+    );
+
+    const commits = data.commits || [];
+
+    document.getElementById("githubCommitCount").textContent =
+        commits.length;
+
+    const repositoryInfo =
+        document.getElementById("githubRepositoryInfo");
+
+    repositoryInfo.replaceChildren();
+
+    const heading = element(
+        "h3",
+        "",
+        "Connected Repository"
+    );
+
+    repositoryInfo.appendChild(heading);
+
+    if (data.repository_url) {
+
+        const link = element(
+            "a",
+            "",
+            data.repository_url
+        );
+
+        link.href = data.repository_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        repositoryInfo.appendChild(link);
+
+    } else {
+
+        repositoryInfo.appendChild(
+            element(
+                "p",
+                "bf-muted",
+                "No GitHub repository is connected to this project."
+            )
+        );
+    }
+
+    const list =
+        document.getElementById("githubCommitsList");
+
+    list.replaceChildren();
+
+    if (!commits.length) {
+
+        list.appendChild(
+            element(
+                "div",
+                "panel bf-empty-state",
+                "No commits are linked to this issue yet."
+            )
+        );
+
+        return;
+    }
+
+    commits.forEach(commit => {
+
+        const card = element(
+            "article",
+            "panel bf-content-card"
+        );
+
+        const title = element(
+            "h3",
+            "",
+            commit.commit_message
+        );
+
+        const metadata = element(
+            "p",
+            "bf-muted",
+            `Commit ${commit.short_sha} · ${commit.author_name} · ${dateText(commit.committed_at)}`
+        );
+
+        const link = element(
+            "a",
+            "btn",
+            "View GitHub Commit"
+        );
+
+        link.href = commit.commit_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        card.append(title, metadata, link);
+
+        list.appendChild(card);
+    });
+}
+
+
+// -------------------- SYNC GITHUB COMMITS --------------------
+
+document
+    .getElementById("syncGithubButton")
+    .addEventListener("click", async event => {
+
+        const button = event.currentTarget;
+
+        if (!issue || !issue.project_id) {
+            showMessage(
+                "Project information is unavailable.",
+                "error"
+            );
+            return;
+        }
+
+        setButtonBusy(
+            button,
+            true,
+            "Synchronizing...",
+            "Sync GitHub"
+        );
+
+        try {
+
+            const result = await apiFetch(
+                `/api/projects/${issue.project_id}/github/sync`,
+                {
+                    method: "POST"
+                }
+            );
+
+            showMessage(
+                result.message +
+                ` ${result.new_links_created} new commit links created.`,
+                "success"
+            );
+
+            await Promise.all([
+                loadGithubCommits(),
+                loadActivities()
+            ]);
+
+        } catch (error) {
+
+            showMessage(
+                error.message || "GitHub synchronization failed.",
+                "error"
+            );
+
+        } finally {
+
+            setButtonBusy(
+                button,
+                false,
+                "Synchronizing...",
+                "Sync GitHub"
+            );
+        }
+    });
+
 
     document.querySelectorAll(".bf-tab").forEach(tab => {
         tab.addEventListener("click", () => {
@@ -1099,7 +1310,8 @@ window.bugflowReady.then(async user => {
             comment: "▰",
             attachment: "⌁",
             updated: "✎",
-            sprint: "▤"
+            sprint: "▤",
+            github: "⑂"
         })[type] || "•";
     }
 

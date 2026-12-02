@@ -1,0 +1,925 @@
+
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+.ci-page { display:grid; gap:17px; }
+.ci-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.ci-heading h1 { margin:0; font-size:25px; color:var(--navy,#19304f); }
+.ci-heading p { margin:5px 0 0; color:#748198; }
+.ci-toolbar { display:flex; gap:10px; flex-wrap:wrap; }
+.ci-toolbar select { min-width:230px; padding:10px 12px; border:1px solid #dce4ef; border-radius:8px; background:#fff; }
+.ci-btn { border:0; border-radius:8px; padding:10px 15px; background:#1769df; color:white; font-weight:700; cursor:pointer; }
+.ci-btn:disabled { opacity:.55; cursor:not-allowed; }
+.ci-banner { padding:14px 17px; border-radius:10px; background:#edf8f0; color:#237344; border:1px solid #ccebd5; font-weight:700; }
+.ci-banner.error { background:#fff0f0; border-color:#f2cccc; color:#a42d2d; }
+.ci-banner.neutral { background:#eef4fd; border-color:#d6e4fa; color:#315a8e; }
+.ci-stages { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.ci-stage { padding:17px 12px; background:white; border:1px solid #e6ebf2; border-radius:12px; text-align:center; }
+.ci-stage-icon { display:grid; place-items:center; width:45px; height:45px; border-radius:50%; margin:0 auto 9px; background:#edf4ff; color:#1769df; font-size:21px; }
+.ci-stage strong { display:block; color:#263e5b; font-size:13px; }
+.ci-stage small { display:block; margin-top:5px; color:#7c899c; font-size:11px; }
+.ci-stage .ok { color:#219653; }
+.ci-stage .bad { color:#c43b3b; }
+.ci-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:15px; }
+.ci-card { min-width:0; padding:17px; background:white; border:1px solid #e6ebf2; border-radius:12px; box-shadow:0 3px 12px rgba(25,48,79,.035); }
+.ci-card h2 { margin:0 0 13px; font-size:16px; color:#253d5a; }
+.ci-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.ci-kpi { padding:13px; background:#f6f9fd; border-radius:9px; }
+.ci-kpi small { display:block; color:#7a879b; font-size:11px; }
+.ci-kpi strong { display:block; margin-top:6px; color:#233b59; font-size:22px; }
+.ci-detail { display:grid; grid-template-columns:110px minmax(0,1fr); gap:9px; font-size:12px; padding:7px 0; border-bottom:1px solid #edf0f5; }
+.ci-detail span { color:#77859a; }
+.ci-detail strong { color:#2b425f; overflow-wrap:anywhere; }
+.ci-job { padding:12px 0; border-bottom:1px solid #edf0f5; }
+.ci-job-title { display:flex; justify-content:space-between; gap:10px; color:#2d4664; font-size:13px; font-weight:700; }
+.ci-steps { display:grid; gap:7px; margin:10px 0 0 10px; }
+.ci-step { display:flex; justify-content:space-between; gap:12px; font-size:11px; color:#63748b; }
+.ci-pill { display:inline-block; padding:4px 8px; border-radius:20px; background:#edf2f8; color:#64748b; font-size:10px; font-weight:700; white-space:nowrap; }
+.ci-pill.success { background:#e8f7ed; color:#23804a; }
+.ci-pill.failure { background:#ffeded; color:#b33131; }
+.ci-pill.progress { background:#fff5df; color:#95630c; }
+.ci-list { display:grid; gap:8px; }
+.ci-run { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid #e8edf4; border-radius:9px; }
+.ci-run strong { display:block; color:#2c4563; font-size:12px; }
+.ci-run small { display:block; margin-top:4px; color:#8793a5; font-size:10px; }
+.ci-run a,.ci-link { color:#1769d2; font-weight:700; text-decoration:none; }
+.ci-empty { padding:15px; color:#7d8ba0; font-size:12px; background:#f8fafd; border-radius:8px; }
+.ci-note { padding:13px; background:#fff8e9; border:1px solid #f2dfb5; border-radius:9px; color:#805d20; font-size:12px; line-height:1.5; }
+.ci-result-list { margin:8px 0 0; padding-left:20px; color:#52647b; font-size:13px; }
+@media(max-width:850px) {
+    .ci-stages { grid-template-columns:repeat(2,1fr); }
+    .ci-grid { grid-template-columns:1fr; }
+}
+@media(max-width:520px) {
+    .ci-stages { grid-template-columns:1fr 1fr; }
+    .ci-kpis { grid-template-columns:1fr; }
+    .ci-toolbar select { min-width:0; width:100%; }
+}
+</style>
+
+<div class="ci-page">
+
+    <div class="ci-heading">
+        <div>
+            <h1>CI/CD Integration</h1>
+            <p>Automated testing and workflow monitoring through GitHub Actions.</p>
+        </div>
+
+        <div class="ci-toolbar">
+            <select id="ciProjectSelect">
+                <option value="">Loading projects...</option>
+            </select>
+
+            <button class="ci-btn" id="ciRefreshButton" type="button">
+                Refresh Workflow
+            </button>
+        </div>
+    </div>
+
+    <div id="ciBanner" class="ci-banner neutral">
+        Loading GitHub Actions workflow...
+    </div>
+
+    <section class="ci-stages">
+        <div class="ci-stage">
+            <div class="ci-stage-icon">⑂</div>
+            <strong>Code Push</strong>
+            <small id="ciPushStatus">Waiting</small>
+        </div>
+
+        <div class="ci-stage">
+            <div class="ci-stage-icon">⚙</div>
+            <strong>Build &amp; Test</strong>
+            <small id="ciBuildStatus">Waiting</small>
+        </div>
+
+        <div class="ci-stage">
+            <div class="ci-stage-icon">▤</div>
+            <strong>Tests Passed</strong>
+            <small id="ciTestStatus">Waiting</small>
+        </div>
+
+        <div class="ci-stage">
+            <div class="ci-stage-icon">🚀</div>
+            <strong>Deployment</strong>
+            <small id="ciDeployStatus">Not configured</small>
+        </div>
+    </section>
+
+    <div class="ci-grid">
+
+        <section class="ci-card">
+            <h2>Workflow Details</h2>
+
+            <div class="ci-detail">
+                <span>Workflow</span>
+                <strong id="ciWorkflowName">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Run Number</span>
+                <strong id="ciRunNumber">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Branch</span>
+                <strong id="ciBranch">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Commit</span>
+                <strong id="ciCommit">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Triggered By</span>
+                <strong id="ciActor">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Started</span>
+                <strong id="ciStarted">—</strong>
+            </div>
+
+            <div class="ci-detail">
+                <span>Conclusion</span>
+                <strong id="ciConclusion">—</strong>
+            </div>
+
+            <p style="margin:14px 0 0">
+                <a id="ciViewRun"
+                   class="ci-link"
+                   href="#"
+                   target="_blank"
+                   rel="noopener"
+                   hidden>
+                    View workflow run on GitHub ↗
+                </a>
+            </p>
+        </section>
+
+        <section class="ci-card">
+            <h2>Test Results</h2>
+
+            <div class="ci-kpis">
+                <div class="ci-kpi">
+                    <small>Jobs</small>
+                    <strong id="ciJobCount">0</strong>
+                </div>
+
+                <div class="ci-kpi">
+                    <small>Passed Steps</small>
+                    <strong id="ciPassedSteps">0</strong>
+                </div>
+
+                <div class="ci-kpi">
+                    <small>Failed Steps</small>
+                    <strong id="ciFailedSteps">0</strong>
+                </div>
+            </div>
+
+            <div id="ciJobResults" style="margin-top:14px">
+                <div class="ci-empty">
+                    Select a project to load workflow results.
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <section class="ci-card">
+        <h2>Recent Workflow Runs</h2>
+
+        <div id="ciRunList" class="ci-list">
+            <div class="ci-empty">No workflow runs loaded.</div>
+        </div>
+    </section>
+
+    <section class="ci-card">
+        <h2>Related Issue Update</h2>
+
+        <div id="ciIssueReference" class="ci-empty">
+            Issue references in commit messages will appear here.
+        </div>
+
+        <div style="margin-top:14px">
+            <button class="ci-btn"
+                    id="ciSyncButton"
+                    type="button"
+                    disabled>
+                Sync Result to BugFlow
+            </button>
+        </div>
+
+        <div id="ciSyncResult" class="ci-empty" style="margin-top:12px">
+            Select a completed workflow to synchronize its result.
+        </div>
+
+        <div class="ci-note" style="margin-top:12px">
+            Successful CI runs can move related issues from In Progress to Testing.
+            Failed runs are recorded without automatically changing the issue status.
+        </div>
+    </section>
+
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+window.bugflowReady.then(async user => {
+
+    if (!user) return;
+
+    const projectSelect = document.getElementById("ciProjectSelect");
+    const banner = document.getElementById("ciBanner");
+    const refreshButton = document.getElementById("ciRefreshButton");
+    const syncButton = document.getElementById("ciSyncButton");
+
+    let selectedProjectId = null;
+    let selectedRun = null;
+    let currentRuns = [];
+
+    // ---------------- API REQUEST ----------------
+
+    async function bugflowRequest(url, options = {}) {
+
+        const token = sessionStorage.getItem("bugflow_token");
+
+        const response = await fetch(url, {
+            method: options.method || "GET",
+
+            headers: {
+                "Accept": "application/json",
+                ...(options.body ? {
+                    "Content-Type": "application/json"
+                } : {}),
+                ...(token ? {
+                    "Authorization": "Bearer " + token
+                } : {})
+            },
+
+            ...(options.body ? {
+                body: JSON.stringify(options.body)
+            } : {})
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 401) {
+            sessionStorage.removeItem("bugflow_token");
+            window.location.href = "/";
+            throw new Error("Your session expired. Please sign in again.");
+        }
+
+        if (!response.ok) {
+            throw new Error(data.message || "BugFlow request failed.");
+        }
+
+        return data;
+    }
+
+
+
+    function setBanner(message, type = "neutral") {
+        banner.textContent = message;
+        banner.className = "ci-banner " + type;
+    }
+
+    function setText(id, value) {
+        document.getElementById(id).textContent = value ?? "—";
+    }
+
+    function formatDate(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+
+        return Number.isNaN(date.getTime())
+            ? "—"
+            : date.toLocaleString();
+    }
+
+    function statusLabel(status) {
+        return String(status || "unknown").replaceAll("_", " ");
+    }
+
+    function pillClass(status) {
+
+        if (["success", "completed"].includes(status)) {
+            return "success";
+        }
+
+        if ([
+            "failure",
+            "cancelled",
+            "timed_out",
+            "action_required"
+        ].includes(status)) {
+            return "failure";
+        }
+
+        if ([
+            "in_progress",
+            "queued",
+            "waiting",
+            "requested"
+        ].includes(status)) {
+            return "progress";
+        }
+
+        return "";
+    }
+
+    function setStage(id, status) {
+
+        const node = document.getElementById(id);
+        const cssClass = pillClass(status);
+
+        node.textContent = statusLabel(status);
+
+        node.className =
+            cssClass === "success" ? "ok" :
+            cssClass === "failure" ? "bad" : "";
+    }
+
+    function resetDashboard() {
+
+        selectedRun = null;
+        currentRuns = [];
+
+        [
+            "ciWorkflowName",
+            "ciRunNumber",
+            "ciBranch",
+            "ciCommit",
+            "ciActor",
+            "ciStarted",
+            "ciConclusion"
+        ].forEach(id => setText(id, "—"));
+
+        [
+            "ciPushStatus",
+            "ciBuildStatus",
+            "ciTestStatus",
+            "ciDeployStatus"
+        ].forEach(id => setStage(id, "Waiting"));
+
+        setStage("ciDeployStatus", "Not configured");
+
+        setText("ciJobCount", "0");
+        setText("ciPassedSteps", "0");
+        setText("ciFailedSteps", "0");
+
+        document.getElementById("ciJobResults").textContent =
+            "Select a project to load workflow results.";
+
+        document.getElementById("ciRunList").textContent =
+            "No workflow runs loaded.";
+
+        document.getElementById("ciIssueReference").textContent =
+            "Issue references in commit messages will appear here.";
+
+        document.getElementById("ciSyncResult").textContent =
+            "Select a completed workflow to synchronize its result.";
+
+        document.getElementById("ciViewRun").hidden = true;
+        syncButton.disabled = true;
+    }
+
+
+
+    function renderRunList(runs) {
+
+        const host = document.getElementById("ciRunList");
+        host.replaceChildren();
+
+        if (!runs.length) {
+
+            const empty = document.createElement("div");
+            empty.className = "ci-empty";
+            empty.textContent =
+                "No GitHub Actions runs were found for this repository.";
+
+            host.appendChild(empty);
+            return;
+        }
+
+        runs.forEach(run => {
+
+            const item = document.createElement("div");
+            item.className = "ci-run";
+
+            const info = document.createElement("div");
+
+            const name = document.createElement("strong");
+            name.textContent =
+                `${run.name || "GitHub Actions"} · #${run.run_number}`;
+
+            const details = document.createElement("small");
+            details.textContent =
+                `${run.head_branch || "branch"} · ${formatDate(run.created_at)}`;
+
+            info.append(name, details);
+
+            const status = document.createElement("span");
+            status.className =
+                "ci-pill " + pillClass(run.conclusion || run.status);
+
+            status.textContent =
+                statusLabel(run.conclusion || run.status);
+
+            const open = document.createElement("a");
+            open.href = run.html_url;
+            open.target = "_blank";
+            open.rel = "noopener";
+            open.textContent = "View ↗";
+
+            item.append(info, status, open);
+            host.appendChild(item);
+        });
+    }
+
+
+
+    function renderIssueReference(commitMessage = "") {
+
+        const host = document.getElementById("ciIssueReference");
+        host.replaceChildren();
+
+        const match = commitMessage.match(/\bBUG0*(\d+)\b/i);
+
+        if (!match) {
+
+            host.textContent =
+                "No BUG issue reference was found in the latest commit message.";
+
+            return;
+        }
+
+        const issueCode =
+            "BUG" + String(Number(match[1])).padStart(3, "0");
+
+        const message = document.createElement("p");
+        message.textContent =
+            `Latest commit references BugFlow issue ${issueCode}.`;
+
+        host.appendChild(message);
+    }
+
+
+
+    function renderRunDetails(run, jobs = [], commitMessage = "") {
+
+        selectedRun = run;
+
+        setText("ciWorkflowName", run.name || "GitHub Actions");
+        setText("ciRunNumber", `#${run.run_number}`);
+        setText("ciBranch", run.head_branch);
+        setText("ciCommit", (run.head_sha || "").slice(0, 10));
+        setText("ciActor", run.actor?.login || "—");
+        setText("ciStarted", formatDate(run.created_at));
+
+        setText(
+            "ciConclusion",
+            statusLabel(run.conclusion || run.status)
+        );
+
+        const viewRun = document.getElementById("ciViewRun");
+
+        if (run.html_url) {
+            viewRun.href = run.html_url;
+            viewRun.hidden = false;
+        } else {
+            viewRun.hidden = true;
+        }
+
+        setStage(
+            "ciPushStatus",
+            run.event === "push"
+                ? "Push event received"
+                : run.event || "Triggered"
+        );
+
+        setStage("ciBuildStatus", run.status);
+
+        setStage(
+            "ciTestStatus",
+            run.status === "completed"
+                ? run.conclusion
+                : run.status
+        );
+
+        const deploymentJobs = jobs.filter(job =>
+            /deploy/i.test(job.name || "")
+        );
+
+        setStage(
+            "ciDeployStatus",
+            deploymentJobs.length
+                ? (
+                    deploymentJobs.some(job =>
+                        job.conclusion === "success"
+                    )
+                        ? "Deployment job passed"
+                        : deploymentJobs[0].conclusion ||
+                          deploymentJobs[0].status
+                )
+                : "Not configured"
+        );
+
+        // Render job details
+
+        const host = document.getElementById("ciJobResults");
+        host.replaceChildren();
+
+        let passed = 0;
+        let failed = 0;
+
+        if (!jobs.length) {
+
+            const empty = document.createElement("div");
+            empty.className = "ci-empty";
+            empty.textContent =
+                "No job details are available for this run.";
+
+            host.appendChild(empty);
+        }
+
+        jobs.forEach(job => {
+
+            const block = document.createElement("div");
+            block.className = "ci-job";
+
+            const heading = document.createElement("div");
+            heading.className = "ci-job-title";
+
+            const jobName = document.createElement("span");
+            jobName.textContent = job.name || "Unnamed job";
+
+            const jobStatus = document.createElement("span");
+            jobStatus.className =
+                "ci-pill " + pillClass(job.conclusion || job.status);
+
+            jobStatus.textContent =
+                statusLabel(job.conclusion || job.status);
+
+            heading.append(jobName, jobStatus);
+            block.appendChild(heading);
+
+            const steps = document.createElement("div");
+            steps.className = "ci-steps";
+
+            (job.steps || []).forEach(step => {
+
+                const row = document.createElement("div");
+                row.className = "ci-step";
+
+                const stepName = document.createElement("span");
+                stepName.textContent = step.name || "Unnamed step";
+
+                const stepStatus = document.createElement("span");
+                stepStatus.className =
+                    "ci-pill " +
+                    pillClass(step.conclusion || step.status);
+
+                stepStatus.textContent =
+                    statusLabel(step.conclusion || step.status);
+
+                if (step.conclusion === "success") {
+                    passed++;
+                }
+
+                if ([
+                    "failure",
+                    "timed_out"
+                ].includes(step.conclusion)) {
+                    failed++;
+                }
+
+                row.append(stepName, stepStatus);
+                steps.appendChild(row);
+            });
+
+            block.append(steps);
+            host.appendChild(block);
+        });
+
+        setText("ciJobCount", jobs.length);
+        setText("ciPassedSteps", passed);
+        setText("ciFailedSteps", failed);
+
+        renderIssueReference(commitMessage);
+
+        syncButton.disabled = run.status !== "completed";
+
+        document.getElementById("ciSyncResult").textContent =
+            run.status === "completed"
+                ? "This workflow is ready for synchronization."
+                : "Wait until the workflow is completed before synchronizing.";
+
+        if (
+            run.status === "completed" &&
+            run.conclusion === "success"
+        ) {
+
+            setBanner(
+                "GitHub Actions workflow completed successfully. Automated tests passed.",
+                "success"
+            );
+
+        } else if (run.status === "completed") {
+
+            setBanner(
+                "GitHub Actions workflow completed with: " +
+                statusLabel(run.conclusion),
+                "error"
+            );
+
+        } else {
+
+            setBanner(
+                "GitHub Actions workflow is currently " +
+                statusLabel(run.status) + ".",
+                "neutral"
+            );
+        }
+    }
+
+
+
+    async function loadWorkflow() {
+
+        if (!selectedProjectId) {
+            resetDashboard();
+            setBanner("Please select a project.", "neutral");
+            return;
+        }
+
+        refreshButton.disabled = true;
+        syncButton.disabled = true;
+
+        resetDashboard();
+
+        setBanner("Loading repository and workflow runs...", "neutral");
+
+        try {
+
+            const data = await bugflowRequest(
+                `/api/projects/${selectedProjectId}/github/actions`
+            );
+
+            if (!data.connected) {
+                throw new Error(
+                    "Connect a GitHub repository to this project first."
+                );
+            }
+
+            currentRuns = data.workflow_runs || [];
+
+            renderRunList(currentRuns);
+
+            if (!currentRuns.length) {
+
+                setBanner(
+                    "Repository connected, but no GitHub Actions workflow runs were found.",
+                    "neutral"
+                );
+
+                setText("ciWorkflowName", "No runs yet");
+                setText("ciConclusion", "Waiting for first run");
+
+                return;
+            }
+
+            renderRunDetails(
+                currentRuns[0],
+                data.latest_jobs || [],
+                data.latest_commit_message || ""
+            );
+
+        } catch (error) {
+
+            resetDashboard();
+
+            setBanner(error.message, "error");
+
+            document.getElementById("ciRunList").textContent =
+                error.message;
+
+        } finally {
+
+            refreshButton.disabled = false;
+        }
+    }
+
+
+
+    async function loadProjects() {
+
+        const projects = await bugflowRequest("/api/projects");
+
+        if (!Array.isArray(projects)) {
+            throw new Error("Unexpected projects API response.");
+        }
+
+        projectSelect.replaceChildren();
+
+        projects.forEach(project => {
+
+            const option = document.createElement("option");
+
+            option.value = project.project_id;
+            option.textContent = project.project_name;
+
+            projectSelect.appendChild(option);
+        });
+
+        if (!projects.length) {
+
+            const option = document.createElement("option");
+            option.value = "";
+            option.textContent = "No projects available";
+
+            projectSelect.appendChild(option);
+
+            selectedProjectId = null;
+
+            resetDashboard();
+
+            setBanner(
+                "No projects are available for your account.",
+                "neutral"
+            );
+
+            return;
+        }
+
+        selectedProjectId = projectSelect.value;
+
+        await loadWorkflow();
+    }
+
+
+
+    syncButton.addEventListener("click", async () => {
+
+        if (
+            !selectedProjectId ||
+            !selectedRun ||
+            selectedRun.status !== "completed"
+        ) {
+            return;
+        }
+
+        syncButton.disabled = true;
+        syncButton.textContent = "Synchronizing...";
+
+        const resultHost =
+            document.getElementById("ciSyncResult");
+
+        resultHost.textContent =
+            "Synchronizing CI/CD results with BugFlow...";
+
+        try {
+
+            const result = await bugflowRequest(
+                `/api/projects/${selectedProjectId}/github/actions/sync`,
+                {
+                    method: "POST",
+                    body: {
+                        run_id: selectedRun.id
+                    }
+                }
+            );
+
+            const updated = Array.isArray(result.updated_issues)
+                ? result.updated_issues
+                : [];
+
+            const unchanged = Array.isArray(result.unchanged_issues)
+                ? result.unchanged_issues
+                : [];
+
+            function issueLabel(issue) {
+
+                if (typeof issue === "string") {
+                    return issue;
+                }
+
+                return (
+                    issue.issue_code ||
+                    issue.code ||
+                    (issue.issue_id
+                        ? `Issue #${issue.issue_id}`
+                        : "Issue")
+                );
+            }
+
+            resultHost.replaceChildren();
+
+            const summary = document.createElement("p");
+
+            summary.textContent =
+                `Synchronization completed. Updated: ${updated.length}, ` +
+                `Unchanged: ${unchanged.length}.`;
+
+            resultHost.appendChild(summary);
+
+            if (updated.length) {
+
+                const heading = document.createElement("strong");
+                heading.textContent = "Updated issues:";
+
+                const list = document.createElement("ul");
+                list.className = "ci-result-list";
+
+                updated.forEach(issue => {
+
+                    const item = document.createElement("li");
+                    item.textContent = issueLabel(issue);
+
+                    list.appendChild(item);
+                });
+
+                resultHost.append(heading, list);
+            }
+
+            if (unchanged.length) {
+
+                const heading = document.createElement("strong");
+                heading.textContent = "Unchanged issues:";
+
+                const list = document.createElement("ul");
+                list.className = "ci-result-list";
+
+                unchanged.forEach(issue => {
+
+                    const item = document.createElement("li");
+                    item.textContent = issueLabel(issue);
+
+                    list.appendChild(item);
+                });
+
+                resultHost.append(heading, list);
+            }
+
+            if (result.already_processed) {
+
+                const note = document.createElement("p");
+
+                note.textContent =
+                    "This workflow run was already processed. No duplicate update was made.";
+
+                resultHost.appendChild(note);
+            }
+
+            setBanner(
+                result.message || "CI/CD results synchronized with BugFlow.",
+                "success"
+            );
+
+        } catch (error) {
+
+            resultHost.textContent = error.message;
+
+            setBanner(error.message, "error");
+
+        } finally {
+
+            syncButton.textContent = "Sync Result to BugFlow";
+
+            syncButton.disabled =
+                !selectedRun ||
+                selectedRun.status !== "completed";
+        }
+    });
+
+
+
+    projectSelect.addEventListener("change", async () => {
+
+        selectedProjectId = projectSelect.value;
+
+        await loadWorkflow();
+    });
+
+    refreshButton.addEventListener("click", loadWorkflow);
+
+
+
+    try {
+
+        await loadProjects();
+
+    } catch (error) {
+
+        resetDashboard();
+
+        setBanner(error.message, "error");
+    }
+
+});
+</script>
+{% endblock %}

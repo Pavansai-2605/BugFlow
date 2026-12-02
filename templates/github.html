@@ -1,0 +1,379 @@
+
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+.github-page { display:grid; gap:18px; }
+.gh-heading { display:flex; justify-content:space-between; align-items:center; gap:15px; flex-wrap:wrap; }
+.gh-heading h1 { margin:0; font-size:25px; color:var(--navy,#19304f); }
+.gh-heading p { margin:5px 0 0; color:#718096; }
+.gh-toolbar { display:grid; grid-template-columns:minmax(180px,1fr) minmax(240px,2fr) auto auto; gap:10px; align-items:center; }
+.gh-toolbar select,.gh-toolbar input { width:100%; min-width:0; padding:11px 12px; border:1px solid #dce3ed; border-radius:9px; background:white; color:#243b55; }
+.gh-card { padding:18px; background:white; border:1px solid #e5ebf2; border-radius:13px; box-shadow:0 3px 12px rgba(25,48,79,.04); }
+.gh-card h2 { margin:0 0 14px; font-size:16px; color:#233b59; }
+.gh-status { padding:12px 14px; border-radius:9px; background:#edf4ff; color:#315b91; font-size:13px; }
+.gh-status.error { background:#fff0f0; color:#a52b2b; }
+.gh-status.success { background:#eaf8ef; color:#237447; }
+.gh-repo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.gh-info { padding:14px; background:#f7f9fc; border-radius:10px; min-width:0; }
+.gh-info small { display:block; color:#758399; margin-bottom:7px; }
+.gh-info strong { display:block; color:#243b55; overflow-wrap:anywhere; }
+.gh-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:14px; }
+.gh-btn { border:0; border-radius:8px; padding:10px 14px; font-weight:700; cursor:pointer; background:#1769e0; color:white; }
+.gh-btn.secondary { background:#eaf1fc; color:#245b9e; }
+.gh-btn:disabled { opacity:.55; cursor:not-allowed; }
+.gh-table-wrap { overflow-x:auto; }
+.gh-table { width:100%; border-collapse:collapse; min-width:650px; }
+.gh-table th,.gh-table td { text-align:left; padding:12px 10px; border-bottom:1px solid #edf0f5; font-size:12px; }
+.gh-table th { color:#718096; background:#f8fafd; }
+.gh-table a { color:#1769d2; text-decoration:none; font-weight:700; }
+.gh-empty { text-align:center; padding:25px; color:#8190a5; }
+@media(max-width:850px) { .gh-toolbar { grid-template-columns:1fr 1fr; } .gh-repo-grid { grid-template-columns:1fr; } }
+@media(max-width:520px) { .gh-toolbar { grid-template-columns:1fr; } }
+</style>
+
+<div class="github-page">
+    <div class="gh-heading">
+        <div>
+            <h1>GitHub Integration</h1>
+            <p>Connect repositories, synchronize commits and track issue-related code changes.</p>
+        </div>
+        <span class="badge">Development Integration</span>
+    </div>
+
+    <div class="gh-toolbar">
+        <select id="ghProjectSelect">
+            <option value="">Loading projects...</option>
+        </select>
+        <input id="ghRepositoryInput" type="url"
+               placeholder="https://github.com/owner/repository">
+        <button class="gh-btn" id="ghConnectButton" type="button">Connect Repository</button>
+        <button class="gh-btn secondary" id="ghSyncButton" type="button" disabled>Sync Commits</button>
+    </div>
+
+    <div id="ghMessage" class="gh-status" role="status">
+        Loading GitHub integration...
+    </div>
+
+    <section class="gh-card">
+        <h2>Connected Repository</h2>
+        <div class="gh-repo-grid">
+            <div class="gh-info">
+                <small>Repository</small>
+                <strong id="ghRepoName">Not connected</strong>
+            </div>
+            <div class="gh-info">
+                <small>Owner</small>
+                <strong id="ghRepoOwner">—</strong>
+            </div>
+            <div class="gh-info">
+                <small>Default Branch</small>
+                <strong id="ghRepoBranch">—</strong>
+            </div>
+        </div>
+        <div class="gh-actions">
+            <a class="gh-btn secondary" id="ghOpenRepository"
+               href="#" target="_blank" rel="noopener" hidden>Open Repository ↗</a>
+            <a class="gh-btn secondary" id="ghOpenActions"
+               href="#" target="_blank" rel="noopener" hidden>View GitHub Actions ↗</a>
+        </div>
+    </section>
+
+    <section class="gh-card">
+        <h2>Recent GitHub Commits Linked to Issues</h2>
+        <div class="gh-table-wrap">
+            <table class="gh-table">
+                <thead>
+                    <tr>
+                        <th>Issue</th>
+                        <th>Commit</th>
+                        <th>Commit Message</th>
+                        <th>Author</th>
+                        <th>Date</th>
+                        <th>GitHub</th>
+                    </tr>
+                </thead>
+                <tbody id="ghCommitRows">
+                    <tr><td colspan="6" class="gh-empty">Select a project to load commits.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.bugflowReady.then(async user => {
+    if (!user) return;
+
+    const projectSelect = document.getElementById("ghProjectSelect");
+    const repositoryInput = document.getElementById("ghRepositoryInput");
+    const connectButton = document.getElementById("ghConnectButton");
+    const syncButton = document.getElementById("ghSyncButton");
+    const message = document.getElementById("ghMessage");
+    const commitRows = document.getElementById("ghCommitRows");
+
+    let selectedProjectId = null;
+    let connectedRepository = null;
+
+    const canConnect = ["Admin", "Project Manager"].includes(user.role);
+    connectButton.hidden = !canConnect;
+
+    async function apiRequest(url, options = {}) {
+        const token = sessionStorage.getItem("bugflow_token");
+        const headers = {
+            "Accept": "application/json",
+            ...(options.body ? {"Content-Type": "application/json"} : {}),
+            ...(options.headers || {}),
+            ...(token ? {"Authorization": "Bearer " + token} : {})
+        };
+
+        const response = await fetch(url, {
+            ...options,
+            headers
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 401) {
+            sessionStorage.removeItem("bugflow_token");
+            window.location.href = "/";
+            throw new Error("Your session expired. Please sign in again.");
+        }
+
+        if (!response.ok) {
+            throw new Error(data.message || "Request failed: " + response.status);
+        }
+
+        return data;
+    }
+
+    function showMessage(text, type = "") {
+        message.textContent = text;
+        message.className = "gh-status " + type;
+    }
+
+    function addCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "—";
+        row.appendChild(cell);
+        return cell;
+    }
+
+    function getRepository(data) {
+    const repo = data.repository || data;
+
+    return {
+        owner: repo.owner || repo.repository_owner || "",
+        name: repo.name || repo.repository_name || "",
+        url: repo.url || repo.repository_url || "",
+        default_branch: repo.default_branch || ""
+    };
+}
+
+    async function loadRepository() {
+        if (!selectedProjectId) return;
+
+        try {
+            const data = await apiRequest(
+                `/api/projects/${selectedProjectId}/github`
+            );
+
+            const repo = getRepository(data);
+            const isConnected = data.connected === true ||
+                    Boolean(repo.owner && repo.name);
+
+            connectedRepository = isConnected ? repo : null;
+            syncButton.disabled = !isConnected;
+
+            if (!isConnected) {
+                document.getElementById("ghRepoName").textContent = "Not connected";
+                document.getElementById("ghRepoOwner").textContent = "—";
+                document.getElementById("ghRepoBranch").textContent = "—";
+                document.getElementById("ghOpenRepository").hidden = true;
+                document.getElementById("ghOpenActions").hidden = true;
+                repositoryInput.value = "";
+                showMessage("No GitHub repository is connected to this project.");
+                commitRows.innerHTML =
+                    '<tr><td colspan="6" class="gh-empty">Connect a repository to begin.</td></tr>';
+                return;
+            }
+
+           const owner = repo.owner;
+const name = repo.name;
+const url = repo.url || `https://github.com/${owner}/${name}`;
+
+            document.getElementById("ghRepoName").textContent = name;
+            document.getElementById("ghRepoOwner").textContent = owner;
+            document.getElementById("ghRepoBranch").textContent =
+                repo.default_branch || "Not specified";
+
+            repositoryInput.value = url;
+
+            const openRepo = document.getElementById("ghOpenRepository");
+            openRepo.href = url;
+            openRepo.hidden = false;
+
+            const actions = document.getElementById("ghOpenActions");
+            actions.href = url.replace(/\/$/, "") + "/actions";
+            actions.hidden = false;
+
+            showMessage("Repository connected successfully.", "success");
+            await loadLinkedCommits();
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
+
+    async function loadLinkedCommits() {
+        commitRows.innerHTML =
+            '<tr><td colspan="6" class="gh-empty">Loading linked commits...</td></tr>';
+
+        try {
+            const issues = await apiRequest("/api/issues");
+            const projectIssues = issues
+                .filter(issue => Number(issue.project_id) === Number(selectedProjectId))
+                .slice(0, 20);
+
+            const results = await Promise.all(
+                projectIssues.map(async issue => {
+                    try {
+                        const data = await apiRequest(
+                            `/api/issues/${issue.issue_id}/github-commits`
+                        );
+                        return (data.commits || []).map(commit => ({
+                            issue,
+                            commit
+                        }));
+                    } catch {
+                        return [];
+                    }
+                })
+            );
+
+            const linked = results.flat().sort((a, b) =>
+                new Date(b.commit.committed_at || 0) -
+                new Date(a.commit.committed_at || 0)
+            );
+
+            commitRows.replaceChildren();
+
+            if (!linked.length) {
+                commitRows.innerHTML =
+                    '<tr><td colspan="6" class="gh-empty">No linked commits found. Add BUG issue references to commit messages and synchronize.</td></tr>';
+                return;
+            }
+
+            linked.forEach(({issue, commit}) => {
+                const row = document.createElement("tr");
+                addCell(row, issue.issue_code || `BUG${issue.issue_id}`);
+                addCell(row, String(commit.commit_sha || "").slice(0, 8));
+                addCell(row, commit.commit_message);
+                addCell(row, commit.author_name);
+                addCell(row, commit.committed_at
+                    ? new Date(commit.committed_at).toLocaleString()
+                    : "—");
+
+                const linkCell = document.createElement("td");
+                const link = document.createElement("a");
+                link.href = commit.commit_url;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = "View ↗";
+                linkCell.appendChild(link);
+                row.appendChild(linkCell);
+
+                commitRows.appendChild(row);
+            });
+        } catch (error) {
+            commitRows.innerHTML =
+                '<tr><td colspan="6" class="gh-empty"></td></tr>';
+            showMessage(error.message, "error");
+        }
+    }
+
+    async function loadProjects() {
+        const projects = await apiRequest("/api/projects");
+        projectSelect.innerHTML = "";
+
+        if (!projects.length) {
+            projectSelect.innerHTML = '<option value="">No projects available</option>';
+            return;
+        }
+
+        projects.forEach(project => {
+            const option = document.createElement("option");
+            option.value = project.project_id;
+            option.textContent = project.project_name;
+            projectSelect.appendChild(option);
+        });
+
+        selectedProjectId = projectSelect.value;
+        await loadRepository();
+    }
+
+    projectSelect.addEventListener("change", async () => {
+        selectedProjectId = projectSelect.value;
+        await loadRepository();
+    });
+
+    connectButton.addEventListener("click", async () => {
+        if (!selectedProjectId) return;
+
+        const repositoryUrl = repositoryInput.value.trim();
+
+        if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(repositoryUrl)) {
+            showMessage("Enter a valid public or accessible GitHub repository URL.", "error");
+            return;
+        }
+
+        connectButton.disabled = true;
+        try {
+            await apiRequest(`/api/projects/${selectedProjectId}/github`, {
+                method: "PUT",
+                body: JSON.stringify({repository_url: repositoryUrl})
+            });
+
+            showMessage("Repository connected.", "success");
+            await loadRepository();
+        } catch (error) {
+            showMessage(error.message, "error");
+        } finally {
+            connectButton.disabled = false;
+        }
+    });
+
+    syncButton.addEventListener("click", async () => {
+        if (!selectedProjectId) return;
+
+        syncButton.disabled = true;
+        showMessage("Synchronizing recent GitHub commits...");
+
+        try {
+            const result = await apiRequest(
+                `/api/projects/${selectedProjectId}/github/sync`,
+                {method: "POST"}
+            );
+
+            showMessage(
+                `Sync completed. Checked ${result.commits_checked ?? 0} commits; created ${result.new_links_created ?? 0} new issue links.`,
+                "success"
+            );
+
+            await loadLinkedCommits();
+        } catch (error) {
+            showMessage(error.message, "error");
+        } finally {
+            syncButton.disabled = false;
+        }
+    });
+
+    try {
+        await loadProjects();
+    } catch (error) {
+        showMessage(error.message, "error");
+    }
+});
+</script>
+{% endblock %}

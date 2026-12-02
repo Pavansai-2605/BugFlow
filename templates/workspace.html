@@ -405,43 +405,947 @@ window.bugflowReady.then(async user => {
     }
 
 
-    async function loadReports() {
-        const data = await apiFetch("/api/reports");
-        content.replaceChildren();
-
-        const statusHeading = el(
-            "h2",
-            "Issue Status Summary"
-        );
-        statusHeading.style.fontSize = "19px";
-
-        content.appendChild(statusHeading);
-
-        content.appendChild(createTable(
-            ["Status", "Number of Issues"],
-            (data.status_counts || []).map(item => [
-                item.status,
-                item.count
-            ])
-        ));
-
-        const projectHeading = el(
-            "h2",
-            "Project Overview"
-        );
-        projectHeading.style.fontSize = "19px";
-        projectHeading.style.marginTop = "26px";
-
-        content.appendChild(projectHeading);
-
-        content.appendChild(createTable(
-            ["Project", "Number of Issues"],
-            (data.project_counts || []).map(item => [
-                item.project,
-                item.count
-            ])
-        ));
+    
+async function loadReports() {
+    if (!["Admin", "Project Manager"].includes(user.role)) {
+        showMessage("Reports are available only to Admin and Project Manager.", "error");
+        return;
     }
+
+    // Fetch real data from BugFlow.
+    const [reportData, analyticsData, issueData] = await Promise.all([
+        apiFetch("/api/reports"),
+        apiFetch("/api/analytics"),
+        apiFetch("/api/reports/issues")
+    ]);
+
+    const issues = issueData.issues || [];
+    const summary = analyticsData.summary || {};
+
+    const total = Number(summary.total_issues ?? issues.length);
+    const resolved = Number(summary.resolved_issues || 0);
+    const closed = Number(summary.closed_issues || 0);
+    const completed = resolved + closed;
+
+    const completionRate = total
+        ? Math.round((completed / total) * 100)
+        : 0;
+
+    const avgResolution = analyticsData.average_resolution_days;
+
+    const avgResolutionText =
+        avgResolution === null || avgResolution === undefined
+            ? "—"
+            : `${Number(avgResolution).toFixed(1)} days`;
+
+    // Update the workspace heading.
+    const title = document.getElementById("workspaceTitle");
+    const subtitle = document.getElementById("workspaceSubtitle");
+
+    if (title) title.textContent = "Advanced Reporting Dashboard";
+    if (subtitle) {
+        subtitle.textContent =
+            "Comprehensive insights into project performance and issue quality.";
+    }
+
+    content.replaceChildren();
+
+    // Dashboard styling.
+    const style = document.createElement("style");
+
+    style.textContent = `
+        .rpt-dashboard {
+            width: 100%;
+            color: #19304f;
+        }
+
+        .rpt-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .rpt-toolbar h2 {
+            font-size: 19px;
+            margin: 0 0 5px;
+            color: #263b57;
+        }
+
+        .rpt-toolbar p {
+            font-size: 13px;
+            color: #748096;
+            margin: 0;
+        }
+
+        .rpt-export {
+            border: none;
+            border-radius: 8px;
+            padding: 12px 18px;
+            background: #c33d51;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .rpt-export:hover {
+            background: #a92f43;
+        }
+
+        .rpt-kpis {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .rpt-kpi {
+            background: white;
+            border: 1px solid #eee4e7;
+            border-radius: 13px;
+            padding: 17px;
+            box-shadow: 0 3px 12px rgba(30, 40, 60, .04);
+            min-width: 0;
+        }
+
+        .rpt-kpi-label {
+            color: #728096;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .rpt-kpi-value {
+            display: block;
+            font-size: 27px;
+            color: #203752;
+            font-weight: 800;
+            margin-top: 9px;
+            overflow-wrap: anywhere;
+        }
+
+        .rpt-kpi-note {
+            display: block;
+            color: #8993a3;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        .rpt-grid-top {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 18px;
+        }
+
+        .rpt-grid-bottom {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 15px;
+        }
+
+        .rpt-panel {
+            background: white;
+            border: 1px solid #eee4e7;
+            border-radius: 13px;
+            padding: 17px;
+            box-shadow: 0 3px 12px rgba(30, 40, 60, .04);
+            min-width: 0;
+        }
+
+        .rpt-panel h3 {
+            font-size: 15px;
+            color: #263b57;
+            margin: 0 0 5px;
+        }
+
+        .rpt-panel-subtitle {
+            font-size: 11px;
+            color: #8993a3;
+            margin-bottom: 17px;
+        }
+
+        .rpt-bars {
+            height: 190px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            gap: 9px;
+            padding-top: 12px;
+            border-bottom: 1px solid #e9edf2;
+        }
+
+        .rpt-week {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .rpt-week strong {
+            font-size: 10px;
+            color: #66758b;
+        }
+
+        .rpt-week-bar {
+            width: min(28px, 75%);
+            min-height: 3px;
+            background: #c33d51;
+            border-radius: 5px 5px 0 0;
+        }
+
+        .rpt-week small {
+            font-size: 9px;
+            color: #8993a3;
+            white-space: nowrap;
+        }
+
+        .rpt-donut-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            flex-wrap: wrap;
+            min-height: 190px;
+        }
+
+        .rpt-donut {
+            width: 145px;
+            height: 145px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .rpt-donut::before {
+            content: "";
+            position: absolute;
+            width: 88px;
+            height: 88px;
+            border-radius: 50%;
+            background: white;
+        }
+
+        .rpt-donut-center {
+            z-index: 1;
+            text-align: center;
+        }
+
+        .rpt-donut-center strong {
+            display: block;
+            font-size: 21px;
+            color: #233b59;
+        }
+
+        .rpt-donut-center small {
+            color: #8993a3;
+            font-size: 10px;
+        }
+
+        .rpt-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 11px;
+        }
+
+        .rpt-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: #66758b;
+        }
+
+        .rpt-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .rpt-project-list {
+            display: flex;
+            flex-direction: column;
+            gap: 17px;
+            margin-top: 15px;
+        }
+
+        .rpt-project-name {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11px;
+            margin-bottom: 7px;
+        }
+
+        .rpt-project-name span:first-child {
+            color: #53647b;
+            overflow-wrap: anywhere;
+        }
+
+        .rpt-project-name strong {
+            color: #243b57;
+        }
+
+        .rpt-progress {
+            height: 7px;
+            background: #f0edf0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .rpt-progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            background: #c33d51;
+        }
+
+        .rpt-table-wrap {
+            overflow-x: auto;
+        }
+
+        .rpt-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            min-width: 520px;
+        }
+
+        .rpt-table th {
+            text-align: left;
+            padding: 11px 9px;
+            background: #fff0f2;
+            color: #53647b;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .rpt-table td {
+            padding: 11px 9px;
+            border-bottom: 1px solid #edf0f3;
+            color: #53647b;
+            vertical-align: middle;
+        }
+
+        .rpt-code {
+            font-weight: 700;
+            color: #a92f43;
+        }
+
+        .rpt-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .rpt-open {
+            color: #a65d00;
+            background: #fff1d9;
+        }
+
+        .rpt-progress-status {
+            color: #1765b1;
+            background: #e4f1ff;
+        }
+
+        .rpt-testing {
+            color: #8051b5;
+            background: #f0e7ff;
+        }
+
+        .rpt-resolved {
+            color: #16824b;
+            background: #e2f7eb;
+        }
+
+        .rpt-closed {
+            color: #566274;
+            background: #edf0f4;
+        }
+
+        .rpt-side-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 0;
+        }
+
+        .rpt-status-row {
+            margin-top: 13px;
+        }
+
+        .rpt-status-heading {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            margin-bottom: 6px;
+            color: #53647b;
+        }
+
+        .rpt-insights {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .rpt-insight {
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+            font-size: 11px;
+            line-height: 1.5;
+            color: #53647b;
+        }
+
+        .rpt-insight-icon {
+            color: #16824b;
+            font-weight: 800;
+        }
+
+        .rpt-empty {
+            color: #8993a3;
+            font-size: 12px;
+            padding: 18px 0;
+        }
+
+        @media (max-width: 1100px) {
+            .rpt-kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .rpt-grid-top {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .rpt-grid-top > :first-child {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .rpt-kpis,
+            .rpt-grid-top,
+            .rpt-grid-bottom {
+                grid-template-columns: 1fr;
+            }
+
+            .rpt-grid-top > :first-child {
+                grid-column: auto;
+            }
+
+            .rpt-panel {
+                padding: 13px;
+            }
+        }
+    `;
+
+    content.appendChild(style);
+
+    const dashboard = document.createElement("div");
+    dashboard.className = "rpt-dashboard";
+
+    dashboard.innerHTML = `
+        <div class="rpt-toolbar">
+            <div>
+                <h2>Issue Performance Overview</h2>
+                <p>Live report generated from your BugFlow database.</p>
+            </div>
+
+            <button type="button" class="rpt-export" id="rptExportCsv">
+                ↓ Export CSV
+            </button>
+        </div>
+
+        <div class="rpt-kpis">
+            <div class="rpt-kpi">
+                <span class="rpt-kpi-label">Total Issues</span>
+                <strong class="rpt-kpi-value" id="rptTotal"></strong>
+                <span class="rpt-kpi-note">Issues in your report scope</span>
+            </div>
+
+            <div class="rpt-kpi">
+                <span class="rpt-kpi-label">Resolved / Closed</span>
+                <strong class="rpt-kpi-value" id="rptResolved"></strong>
+                <span class="rpt-kpi-note">Completed issues</span>
+            </div>
+
+            <div class="rpt-kpi">
+                <span class="rpt-kpi-label">Average Resolution Time</span>
+                <strong class="rpt-kpi-value" id="rptResolution"></strong>
+                <span class="rpt-kpi-note">Based on recorded resolution activity</span>
+            </div>
+
+            <div class="rpt-kpi">
+                <span class="rpt-kpi-label">Completion Rate</span>
+                <strong class="rpt-kpi-value" id="rptCompletion"></strong>
+                <span class="rpt-kpi-note">Resolved and closed / total issues</span>
+            </div>
+        </div>
+
+        <div class="rpt-grid-top">
+
+            <section class="rpt-panel">
+                <h3>Issue Creation Trend</h3>
+                <div class="rpt-panel-subtitle">
+                    New issues created during the last eight weeks
+                </div>
+
+                <div class="rpt-bars" id="rptTrend"></div>
+            </section>
+
+            <section class="rpt-panel">
+                <h3>Issue Distribution</h3>
+                <div class="rpt-panel-subtitle">
+                    Breakdown by issue type
+                </div>
+
+                <div class="rpt-donut-area">
+                    <div class="rpt-donut" id="rptDonut">
+                        <div class="rpt-donut-center">
+                            <strong id="rptDonutTotal">0</strong>
+                            <small>Total</small>
+                        </div>
+                    </div>
+
+                    <div class="rpt-legend" id="rptLegend"></div>
+                </div>
+            </section>
+
+            <section class="rpt-panel">
+                <h3>Projects by Issue Volume</h3>
+                <div class="rpt-panel-subtitle">
+                    Projects with the highest number of issues
+                </div>
+
+                <div class="rpt-project-list" id="rptProjects"></div>
+            </section>
+
+        </div>
+
+        <div class="rpt-grid-bottom">
+
+            <section class="rpt-panel">
+                <h3>Recent Issues</h3>
+                <div class="rpt-panel-subtitle">
+                    Latest updated issues in your report scope
+                </div>
+
+                <div class="rpt-table-wrap">
+                    <table class="rpt-table">
+                        <thead>
+                            <tr>
+                                <th>Issue</th>
+                                <th>Title</th>
+                                <th>Project</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rptRecentIssues"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="rpt-side-stack">
+
+                <section class="rpt-panel">
+                    <h3>Issue Status Summary</h3>
+                    <div id="rptStatuses"></div>
+                </section>
+
+                <section class="rpt-panel">
+                    <h3>Key Insights</h3>
+                    <div class="rpt-insights" id="rptInsights"></div>
+                </section>
+
+            </div>
+        </div>
+    `;
+
+    content.appendChild(dashboard);
+
+    // Safe display helper for database values.
+    function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
+    function formatDate(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+
+        return Number.isNaN(date.getTime())
+            ? "—"
+            : date.toLocaleDateString();
+    }
+
+    // Fill summary cards.
+    document.getElementById("rptTotal").textContent = total;
+    document.getElementById("rptResolved").textContent = completed;
+    document.getElementById("rptResolution").textContent = avgResolutionText;
+    document.getElementById("rptCompletion").textContent =
+        `${completionRate}%`;
+
+    // ---------------- ISSUE CREATION TREND ----------------
+
+    const weekMilliseconds = 7 * 24 * 60 * 60 * 1000;
+
+    const firstWeek = new Date();
+    firstWeek.setHours(0, 0, 0, 0);
+
+    const daysSinceMonday = (firstWeek.getDay() + 6) % 7;
+
+    firstWeek.setDate(
+        firstWeek.getDate() - daysSinceMonday - (7 * 7)
+    );
+
+    const weeks = Array.from({ length: 8 }, (_, index) => {
+        const start = new Date(firstWeek);
+        start.setDate(start.getDate() + index * 7);
+
+        return {
+            start,
+            label: start.toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric"
+            }),
+            count: 0
+        };
+    });
+
+    issues.forEach(issue => {
+        if (!issue.created_at) return;
+
+        const created = new Date(issue.created_at);
+
+        if (Number.isNaN(created.getTime())) return;
+
+        const index = Math.floor(
+            (created.getTime() - firstWeek.getTime()) /
+            weekMilliseconds
+        );
+
+        if (index >= 0 && index < 8) {
+            weeks[index].count++;
+        }
+    });
+
+    const maxWeekly = Math.max(
+        1,
+        ...weeks.map(week => week.count)
+    );
+
+    document.getElementById("rptTrend").innerHTML =
+        weeks.map(week => {
+            const height = Math.max(
+                3,
+                (week.count / maxWeekly) * 145
+            );
+
+            return `
+                <div class="rpt-week">
+                    <strong>${week.count}</strong>
+                    <div class="rpt-week-bar"
+                         style="height:${height}px"
+                         title="${week.count} issues"></div>
+                    <small>${escapeHtml(week.label)}</small>
+                </div>
+            `;
+        }).join("");
+
+    // ---------------- ISSUE TYPE DISTRIBUTION ----------------
+
+    const typeCounts = {};
+
+    issues.forEach(issue => {
+        const type = issue.issue_type || "Unclassified";
+        typeCounts[type] = (typeCounts[type] || 0) + 1;
+    });
+
+    const typeEntries = Object.entries(typeCounts)
+        .sort((a, b) => b[1] - a[1]);
+
+    const chartColors = [
+        "#3478d4",
+        "#22a66b",
+        "#f3a52b",
+        "#8c60d5",
+        "#e35d6a",
+        "#1ba6a6"
+    ];
+
+    let currentDegree = 0;
+
+    const gradientParts = typeEntries.map((entry, index) => {
+        const portion = total
+            ? (entry[1] / total) * 360
+            : 0;
+
+        const start = currentDegree;
+        currentDegree += portion;
+
+        return `${chartColors[index % chartColors.length]} ${start}deg ${currentDegree}deg`;
+    });
+
+    document.getElementById("rptDonut").style.background =
+        typeEntries.length
+            ? `conic-gradient(${gradientParts.join(",")})`
+            : "#e9edf2";
+
+    document.getElementById("rptDonutTotal").textContent = total;
+
+    document.getElementById("rptLegend").innerHTML =
+        typeEntries.map((entry, index) => `
+            <div class="rpt-legend-item">
+                <span class="rpt-dot"
+                      style="background:${chartColors[index % chartColors.length]}"></span>
+                <span>${escapeHtml(entry[0])}: ${entry[1]}</span>
+            </div>
+        `).join("") || '<span class="rpt-empty">No issue data available.</span>';
+
+    // ---------------- PROJECT ISSUE VOLUME ----------------
+
+    const projects = [...(reportData.project_counts || [])]
+        .sort((a, b) => Number(b.count) - Number(a.count))
+        .slice(0, 5);
+
+    const maximumProjectCount = Math.max(
+        1,
+        ...projects.map(project => Number(project.count))
+    );
+
+    document.getElementById("rptProjects").innerHTML =
+        projects.map(project => {
+            const count = Number(project.count) || 0;
+            const width = (count / maximumProjectCount) * 100;
+
+            return `
+                <div>
+                    <div class="rpt-project-name">
+                        <span>${escapeHtml(project.project)}</span>
+                        <strong>${count}</strong>
+                    </div>
+
+                    <div class="rpt-progress">
+                        <div class="rpt-progress-fill"
+                             style="width:${width}%"></div>
+                    </div>
+                </div>
+            `;
+        }).join("") || '<div class="rpt-empty">No projects found.</div>';
+
+    // ---------------- RECENT ISSUES ----------------
+
+    const recentIssues = [...issues].sort((a, b) => {
+        const dateA = new Date(a.updated_at || a.created_at || 0);
+        const dateB = new Date(b.updated_at || b.created_at || 0);
+
+        return dateB - dateA;
+    }).slice(0, 8);
+
+    const statusClasses = {
+        "Open": "rpt-open",
+        "In Progress": "rpt-progress-status",
+        "Testing": "rpt-testing",
+        "Resolved": "rpt-resolved",
+        "Closed": "rpt-closed"
+    };
+
+    document.getElementById("rptRecentIssues").innerHTML =
+        recentIssues.map(issue => `
+            <tr>
+                <td>
+                    <span class="rpt-code">
+                        ${escapeHtml(issue.issue_code)}
+                    </span>
+                </td>
+
+                <td>${escapeHtml(issue.title)}</td>
+                <td>${escapeHtml(issue.project_name)}</td>
+                <td>${escapeHtml(issue.priority)}</td>
+
+                <td>
+                    <span class="rpt-status ${
+                        statusClasses[issue.status] || ""
+                    }">
+                        ${escapeHtml(issue.status)}
+                    </span>
+                </td>
+
+                <td>${escapeHtml(formatDate(issue.updated_at))}</td>
+            </tr>
+        `).join("") || `
+            <tr>
+                <td colspan="6">No issues found.</td>
+            </tr>
+        `;
+
+    // ---------------- STATUS SUMMARY ----------------
+
+    const statusRows = reportData.status_counts || [];
+
+    document.getElementById("rptStatuses").innerHTML =
+        statusRows.map(row => {
+            const count = Number(row.count) || 0;
+            const width = total ? (count / total) * 100 : 0;
+
+            return `
+                <div class="rpt-status-row">
+                    <div class="rpt-status-heading">
+                        <span>${escapeHtml(row.status)}</span>
+                        <strong>${count}</strong>
+                    </div>
+
+                    <div class="rpt-progress">
+                        <div class="rpt-progress-fill"
+                             style="width:${width}%"></div>
+                    </div>
+                </div>
+            `;
+        }).join("") || '<div class="rpt-empty">No status data.</div>';
+
+    // ---------------- KEY INSIGHTS ----------------
+
+    const unassignedCount = issues.filter(
+        issue => !issue.assigned_to
+    ).length;
+
+    const criticalCount = issues.filter(
+        issue => issue.severity === "Critical"
+    ).length;
+
+    const insights = [];
+
+    if (typeEntries.length) {
+        const mostCommon = typeEntries[0];
+
+        insights.push(
+            `Most common issue type: ${mostCommon[0]} (${mostCommon[1]} issues).`
+        );
+    }
+
+    if (projects.length) {
+        insights.push(
+            `Highest issue volume: ${projects[0].project} (${projects[0].count} issues).`
+        );
+    }
+
+    insights.push(
+        `Unassigned issues: ${unassignedCount}.`
+    );
+
+    insights.push(
+        `Critical severity issues: ${criticalCount}.`
+    );
+
+    document.getElementById("rptInsights").innerHTML =
+        insights.map(text => `
+            <div class="rpt-insight">
+                <span class="rpt-insight-icon">✓</span>
+                <span>${escapeHtml(text)}</span>
+            </div>
+        `).join("");
+
+    // ---------------- EXPORT ALL ISSUE DATA TO CSV ----------------
+
+    const exportButton = document.getElementById("rptExportCsv");
+
+    exportButton.addEventListener("click", () => {
+
+        const columns = [
+            ["Issue ID", "issue_id"],
+            ["Issue Code", "issue_code"],
+            ["Title", "title"],
+            ["Description", "description"],
+            ["Issue Type", "issue_type"],
+            ["Severity", "severity"],
+            ["Priority", "priority"],
+            ["Priority Description", "priority_description"],
+            ["Status", "status"],
+            ["Project ID", "project_id"],
+            ["Project Name", "project_name"],
+            ["Assigned User ID", "assigned_to"],
+            ["Assigned To", "assigned_to_name"],
+            ["Reported By ID", "reported_by"],
+            ["Reported By", "reported_by_name"],
+            ["Affected Module", "affected_module"],
+            ["Business Impact", "business_impact"],
+            ["Created At", "created_at"],
+            ["Updated At", "updated_at"]
+        ];
+
+        function csvCell(value) {
+            let text = String(value ?? "");
+
+            // Prevent spreadsheet formula injection.
+            if (/^[\s]*[=+\-@]/.test(text)) {
+                text = "'" + text;
+            }
+
+            text = text.replace(/\r?\n/g, " ");
+
+            return `"${text.replace(/"/g, '""')}"`;
+        }
+
+        const header = columns
+            .map(column => csvCell(column[0]))
+            .join(",");
+
+        const rows = issues.map(issue =>
+            columns.map(column =>
+                csvCell(issue[column[1]])
+            ).join(",")
+        );
+
+        // UTF-8 BOM helps Microsoft Excel open the CSV correctly.
+        const csvContent =
+            "\uFEFF" + [header, ...rows].join("\r\n");
+
+        const blob = new Blob(
+            [csvContent],
+            { type: "text/csv;charset=utf-8;" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+        link.href = url;
+
+        link.download =
+            `BugFlow_Issue_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        URL.revokeObjectURL(url);
+
+        showMessage(
+            `${issues.length} issue records exported successfully.`,
+            "success"
+        );
+    });
+}
+
 
 
     function loadSettings() {

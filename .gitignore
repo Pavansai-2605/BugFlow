@@ -9,3 +9,6 @@ uploads/
 app_backup.py
 templates_backup.html
 bugflow_source_issues.csv
+/bugflow_milestone3_review.zip
+
+.pytest_cache/

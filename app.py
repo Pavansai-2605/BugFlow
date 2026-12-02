@@ -3,6 +3,14 @@ import os
 from datetime import date, timedelta
 from functools import wraps
 from uuid import uuid4
+import json
+import certifi
+import ssl
+import re
+
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 import psycopg2
 from dotenv import load_dotenv
@@ -273,6 +281,60 @@ def issue_to_dict(row):
     }
 
 
+def github_api_get(url):
+    """Retrieve repository information from the GitHub REST API."""
+
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "BugFlow",
+        "X-GitHub-Api-Version": "2026-03-10"
+    }
+
+    github_token = os.getenv("GITHUB_TOKEN", "").strip()
+
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
+    req = Request(
+        url,
+        headers=headers,
+        method="GET"
+    )
+
+    try:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+
+        with urlopen(req, timeout=15, context=ssl_context) as response:
+            return json.loads(
+                response.read().decode("utf-8")
+            )
+
+    except HTTPError as error:
+
+        if error.code == 404:
+            raise ValueError(
+                "Repository not found or not accessible."
+            )
+
+        if error.code in (401, 403, 429):
+            raise RuntimeError(
+                "GitHub denied the request or rate limit was reached."
+            )
+
+        raise RuntimeError(
+            f"GitHub returned HTTP {error.code}."
+        )
+
+    except URLError:
+        raise RuntimeError(
+            "Could not connect to GitHub."
+        )
+
+    except json.JSONDecodeError:
+        raise RuntimeError(
+            "Invalid response received from GitHub."
+        )
+
 def safe_db_error(message):
     app.logger.exception(message)
     return jsonify({"message": message}), 500
@@ -381,7 +443,14 @@ def analytics_page():
         "analytics.html",
         page_name="Analytics"
     )
+@app.route("/github")
+def github_page():
+    return render_template("github.html")
 
+
+@app.route("/ci-cd")
+def cicd_page():
+    return render_template("ci_cd.html")
 
 @app.route("/settings")
 def settings_page():
@@ -3066,93 +3135,171 @@ def get_project_issues(project_id):
             connection.close()
 
 
-@app.route("/api/reports")
-@jwt_required()
-def reports_data():
+@app.route("/api/reports/issues", methods=["GET"])
+@roles_required("Admin", "Project Manager")
+def reports_issue_records():
+
     role = get_jwt().get("role")
     user_id = current_user_id()
+
     scope_sql, params = get_scope(role, user_id)
-    where_clause = f"WHERE {scope_sql}" if scope_sql else ""
+
     connection = None
 
     try:
         connection = get_db_connection()
+
         with connection.cursor() as cursor:
-            # Status totals use the same role-based issue scope as the dashboard.
+
+            query = ISSUE_SELECT
+
+            
+            if scope_sql:
+                query += f" WHERE {scope_sql}"
+
+            query += """
+                ORDER BY
+                    i.updated_at DESC NULLS LAST,
+                    i.created_at DESC,
+                    i.issue_id DESC
+            """
+
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+
+        issues = [
+            issue_to_dict(row)
+            for row in rows
+        ]
+
+        return jsonify({
+            "total_issues": len(issues),
+            "issues": issues
+        })
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not retrieve issues for the report."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@app.route("/api/reports", methods=["GET"])
+@roles_required("Admin", "Project Manager")
+def reports_data():
+
+    role = get_jwt().get("role")
+    user_id = current_user_id()
+
+    scope_sql, params = get_scope(role, user_id)
+
+    where_clause = (
+        f"WHERE {scope_sql}" if scope_sql else ""
+    )
+
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection.cursor() as cursor:
+
+            # 1. Get issue counts grouped by status.
             cursor.execute(
                 f"""
-                SELECT ws.state_name, COUNT(*)
+                SELECT
+                    ws.state_name,
+                    COUNT(i.issue_id)
                 FROM public.issues i
-                JOIN public.workflow_states ws ON ws.state_id = i.state_id
-                JOIN public.projects p ON p.project_id = i.project_id
+                JOIN public.workflow_states ws
+                    ON ws.state_id = i.state_id
+                JOIN public.projects p
+                    ON p.project_id = i.project_id
                 {where_clause}
                 GROUP BY ws.state_name
                 ORDER BY ws.state_name
                 """,
-                params,
+                params
             )
+
             status_counts = cursor.fetchall()
 
+            # 2. Get project-wise issue counts.
             if role == "Admin":
-                project_query = """
-                    SELECT p.project_name, COUNT(i.issue_id)
-                    FROM public.projects p
-                    LEFT JOIN public.issues i ON i.project_id = p.project_id
-                    GROUP BY p.project_id, p.project_name
-                    ORDER BY p.project_name
-                """
-                project_params = ()
-            elif role == "Project Manager":
-                project_query = """
-                    SELECT p.project_name, COUNT(i.issue_id)
-                    FROM public.projects p
-                    LEFT JOIN public.issues i ON i.project_id = p.project_id
-                    WHERE p.manager_id = %s
-                    GROUP BY p.project_id, p.project_name
-                    ORDER BY p.project_name
-                """
-                project_params = (user_id,)
-            elif role == "Developer":
-                project_query = """
-                    SELECT p.project_name, COUNT(i.issue_id)
-                    FROM public.projects p
-                    JOIN public.issues i ON i.project_id = p.project_id
-                    WHERE i.assigned_to = %s
-                    GROUP BY p.project_id, p.project_name
-                    ORDER BY p.project_name
-                """
-                project_params = (user_id,)
-            elif role == "Tester":
-                project_query = """
-                    SELECT p.project_name, COUNT(i.issue_id)
-                    FROM public.projects p
-                    JOIN public.issues i ON i.project_id = p.project_id
-                    WHERE i.reported_by = %s
-                    GROUP BY p.project_id, p.project_name
-                    ORDER BY p.project_name
-                """
-                project_params = (user_id,)
-            else:
-                return jsonify({"message": "Invalid user role."}), 403
 
-            cursor.execute(project_query, project_params)
+                project_query = """
+                    SELECT
+                        p.project_name,
+                        COUNT(i.issue_id)
+                    FROM public.projects p
+                    LEFT JOIN public.issues i
+                        ON i.project_id = p.project_id
+                    GROUP BY
+                        p.project_id,
+                        p.project_name
+                    ORDER BY p.project_name
+                """
+
+                project_params = ()
+
+            else:
+
+                project_query = """
+                    SELECT
+                        p.project_name,
+                        COUNT(i.issue_id)
+                    FROM public.projects p
+                    LEFT JOIN public.issues i
+                        ON i.project_id = p.project_id
+                    WHERE p.manager_id = %s
+                    GROUP BY
+                        p.project_id,
+                        p.project_name
+                    ORDER BY p.project_name
+                """
+
+                project_params = (user_id,)
+
+            cursor.execute(
+                project_query,
+                project_params
+            )
+
             project_counts = cursor.fetchall()
 
+        # 3. Return data in the format expected by workspace.html.
         return jsonify({
+
             "status_counts": [
-                {"status": row[0], "count": row[1]}
+                {
+                    "status": row[0],
+                    "count": row[1]
+                }
                 for row in status_counts
             ],
+
             "project_counts": [
-                {"project": row[0], "count": row[1]}
+                {
+                    "project": row[0],
+                    "count": row[1]
+                }
                 for row in project_counts
-            ],
+            ]
+
         })
+
     except psycopg2.Error:
-        return safe_db_error("Could not load reports.")
+        return safe_db_error(
+            "Could not load reports."
+        )
+
     finally:
         if connection is not None:
             connection.close()
+
 
 @app.route("/api/analytics", methods=["GET"])
 @jwt_required()
@@ -4354,6 +4501,795 @@ def database_overview():
         if connection is not None:
             connection.close()
 
+
+
+@app.route(
+    "/api/projects/<int:project_id>/github",
+    methods=["GET", "PUT"]
+)
+@jwt_required()
+def project_github_repository(project_id):
+
+    user_id = current_user_id()
+    role = get_jwt().get("role")
+
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection:
+            with connection.cursor() as cursor:
+
+                if not can_access_project(
+                    cursor, project_id, user_id, role
+                ):
+                    return jsonify({
+                        "message": "You cannot access this project."
+                    }), 403
+
+                if request.method == "GET":
+
+                    cursor.execute(
+                        """
+                        SELECT
+                            repository_owner,
+                            repository_name,
+                            repository_url,
+                            default_branch,
+                            connected_at
+                        FROM public.project_github_repositories
+                        WHERE project_id = %s
+                        """,
+                        (project_id,)
+                    )
+
+                    repo = cursor.fetchone()
+
+                    if repo is None:
+                        return jsonify({
+                            "connected": False,
+                            "message": "No GitHub repository connected."
+                        })
+
+                    return jsonify({
+                        "connected": True,
+                        "repository": {
+                            "owner": repo[0],
+                            "name": repo[1],
+                            "url": repo[2],
+                            "default_branch": repo[3],
+                            "connected_at": (
+                                repo[4].isoformat()
+                                if repo[4] else None
+                            )
+                        }
+                    })
+
+                if role not in ("Admin", "Project Manager"):
+                    return jsonify({
+                        "message": "Only Admin or Project Manager can connect a repository."
+                    }), 403
+
+                data = request.get_json(silent=True) or {}
+
+                repository_url = str(
+                    data.get("repository_url", "")
+                ).strip()
+
+                parsed = urlparse(repository_url)
+
+                if (
+                    parsed.scheme != "https"
+                    or parsed.hostname not in (
+                        "github.com", "www.github.com"
+                    )
+                ):
+                    return jsonify({
+                        "message": "Enter a valid HTTPS GitHub repository URL."
+                    }), 400
+
+                parts = parsed.path.strip("/").split("/")
+
+                if parts and parts[-1].endswith(".git"):
+                    parts[-1] = parts[-1][:-4]
+
+                if (
+                    len(parts) != 2
+                    or not all(
+                        re.fullmatch(
+                            r"[A-Za-z0-9_.-]+", part
+                        )
+                        for part in parts
+                    )
+                    or parsed.query
+                    or parsed.fragment
+                ):
+                    return jsonify({
+                        "message": "Use https://github.com/OWNER/REPOSITORY"
+                    }), 400
+
+                owner, repo_name = parts
+
+                api_url = (
+                    f"https://api.github.com/repos/"
+                    f"{owner}/{repo_name}"
+                )
+
+                try:
+                    github_repo = github_api_get(api_url)
+
+                except ValueError as error:
+                    return jsonify({
+                        "message": str(error)
+                    }), 404
+
+                except RuntimeError as error:
+                    return jsonify({
+                        "message": str(error)
+                    }), 502
+
+                canonical_url = github_repo["html_url"]
+                default_branch = github_repo.get("default_branch")
+
+                cursor.execute(
+                    """
+                    INSERT INTO public.project_github_repositories (
+                        project_id,
+                        repository_owner,
+                        repository_name,
+                        repository_url,
+                        default_branch,
+                        connected_by
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s)
+
+                    ON CONFLICT (project_id)
+                    DO UPDATE SET
+                        repository_owner = EXCLUDED.repository_owner,
+                        repository_name = EXCLUDED.repository_name,
+                        repository_url = EXCLUDED.repository_url,
+                        default_branch = EXCLUDED.default_branch,
+                        connected_by = EXCLUDED.connected_by,
+                        updated_at = CURRENT_TIMESTAMP
+                    """,
+                    (
+                        project_id,
+                        owner,
+                        repo_name,
+                        canonical_url,
+                        default_branch,
+                        user_id
+                    )
+                )
+
+        return jsonify({
+            "message": "GitHub repository connected successfully.",
+            "project_id": project_id,
+            "repository": {
+                "owner": owner,
+                "name": repo_name,
+                "url": canonical_url,
+                "default_branch": default_branch
+            }
+        }), 200
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not connect the GitHub repository."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@app.route(
+    "/api/projects/<int:project_id>/github/sync",
+    methods=["POST"]
+)
+@jwt_required()
+def sync_github_commits(project_id):
+
+    user_id = current_user_id()
+    role = get_jwt().get("role")
+
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection:
+            with connection.cursor() as cursor:
+
+                if not can_access_project(
+                    cursor, project_id, user_id, role
+                ):
+                    return jsonify({
+                        "message": "You cannot access this project."
+                    }), 403
+
+                cursor.execute(
+                    """
+                    SELECT repository_owner, repository_name
+                    FROM public.project_github_repositories
+                    WHERE project_id = %s
+                    """,
+                    (project_id,)
+                )
+
+                repo = cursor.fetchone()
+
+                if repo is None:
+                    return jsonify({
+                        "message": "Connect a GitHub repository first."
+                    }), 404
+
+                owner, repo_name = repo
+
+                api_url = (
+                    f"https://api.github.com/repos/"
+                    f"{owner}/{repo_name}/commits?per_page=30"
+                )
+
+                commits = github_api_get(api_url)
+
+                if not isinstance(commits, list):
+                    return jsonify({
+                        "message": "Unexpected GitHub commit response."
+                    }), 502
+
+                links_created = 0
+                linked_issues = set()
+
+                for item in commits:
+
+                    commit_data = item.get("commit") or {}
+
+                    sha = item.get("sha", "")
+                    message = commit_data.get("message", "").strip()
+                    commit_url = item.get("html_url", "")
+
+                    if not sha or not message or not commit_url:
+                        continue
+
+                    author_data = commit_data.get("author") or {}
+                    committer_data = commit_data.get("committer") or {}
+
+                    github_author = item.get("author") or {}
+
+                    author_name = (
+                        github_author.get("login")
+                        or author_data.get("name")
+                        or "Unknown author"
+                    )
+
+                    committed_at = (
+                        committer_data.get("date")
+                        or author_data.get("date")
+                    )
+
+                    referenced_ids = {
+                        int(value)
+                        for value in re.findall(
+                            r"\bBUG0*(\d+)\b",
+                            message,
+                            flags=re.IGNORECASE
+                        )
+                    }
+
+                    for issue_id in referenced_ids:
+
+                        if issue_id <= 0:
+                            continue
+
+                        cursor.execute(
+                            """
+                            SELECT issue_id
+                            FROM public.issues
+                            WHERE issue_id = %s
+                              AND project_id = %s
+                            """,
+                            (issue_id, project_id)
+                        )
+
+                        if cursor.fetchone() is None:
+                            continue
+
+                        cursor.execute(
+                            """
+                            INSERT INTO public.issue_github_commits (
+                                issue_id,
+                                project_id,
+                                commit_sha,
+                                commit_message,
+                                author_name,
+                                commit_url,
+                                committed_at,
+                                linked_by
+                            )
+                            VALUES (
+                                %s, %s, %s, %s, %s, %s,
+                                %s::timestamptz, %s
+                            )
+                            ON CONFLICT (issue_id, commit_sha)
+                            DO NOTHING
+                            RETURNING commit_id
+                            """,
+                            (
+                                issue_id,
+                                project_id,
+                                sha,
+                                message,
+                                author_name,
+                                commit_url,
+                                committed_at,
+                                user_id
+                            )
+                        )
+
+                        inserted = cursor.fetchone()
+
+                        if inserted:
+
+                            links_created += 1
+                            linked_issues.add(issue_id)
+
+                            add_issue_activity(
+                                cursor,
+                                issue_id,
+                                user_id,
+                                "github",
+                                (
+                                    f"GitHub commit {sha[:7]} linked: "
+                                    f"{message[:180]}"
+                                )
+                            )
+
+        return jsonify({
+            "message": "GitHub commit synchronization completed.",
+            "project_id": project_id,
+            "commits_checked": len(commits),
+            "new_links_created": links_created,
+            "linked_issues": sorted(linked_issues)
+        }), 200
+
+    except ValueError as error:
+        return jsonify({"message": str(error)}), 404
+
+    except RuntimeError as error:
+        return jsonify({"message": str(error)}), 502
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not synchronize GitHub commits."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@app.route(
+    "/api/issues/<int:issue_id>/github-commits",
+    methods=["GET"]
+)
+@jwt_required()
+def get_issue_github_commits(issue_id):
+
+    user_id = current_user_id()
+    role = get_jwt().get("role")
+
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection.cursor() as cursor:
+
+            permitted, issue_ref = can_access_issue(
+                cursor, issue_id, user_id, role
+            )
+
+            if issue_ref is None:
+                return jsonify({
+                    "message": "Issue not found."
+                }), 404
+
+            if not permitted:
+                return jsonify({
+                    "message": "You cannot access this issue."
+                }), 403
+
+            project_id = issue_ref[0]
+
+            cursor.execute(
+                """
+                SELECT repository_url
+                FROM public.project_github_repositories
+                WHERE project_id = %s
+                """,
+                (project_id,)
+            )
+
+            repo = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT
+                    commit_sha,
+                    commit_message,
+                    author_name,
+                    commit_url,
+                    committed_at,
+                    linked_at
+                FROM public.issue_github_commits
+                WHERE issue_id = %s
+                ORDER BY committed_at DESC NULLS LAST,
+                         linked_at DESC
+                """,
+                (issue_id,)
+            )
+
+            rows = cursor.fetchall()
+
+        return jsonify({
+            "issue_id": issue_id,
+            "repository_url": repo[0] if repo else None,
+            "commits": [
+                {
+                    "commit_sha": row[0],
+                    "short_sha": row[0][:7],
+                    "commit_message": row[1],
+                    "author_name": row[2],
+                    "commit_url": row[3],
+                    "committed_at": (
+                        row[4].isoformat() if row[4] else None
+                    ),
+                    "linked_at": (
+                        row[5].isoformat() if row[5] else None
+                    )
+                }
+                for row in rows
+            ]
+        })
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not retrieve GitHub commit references."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@app.route(
+    "/api/projects/<int:project_id>/github/actions",
+    methods=["GET"]
+)
+@jwt_required()
+def get_github_actions(project_id):
+
+    user_id = current_user_id()
+    role = get_jwt().get("role")
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection.cursor() as cursor:
+
+            if not can_access_project(
+                cursor, project_id, user_id, role
+            ):
+                return jsonify({
+                    "message": "You cannot access this project."
+                }), 403
+
+            cursor.execute(
+                """
+                SELECT repository_owner, repository_name,
+                       repository_url, default_branch
+                FROM public.project_github_repositories
+                WHERE project_id = %s
+                """,
+                (project_id,)
+            )
+
+            repo = cursor.fetchone()
+
+            if repo is None:
+                return jsonify({
+                    "message": "Connect a GitHub repository first."
+                }), 404
+
+        owner, name, repo_url, branch = repo
+
+        base_url = (
+            f"https://api.github.com/repos/{owner}/{name}"
+        )
+
+        runs_data = github_api_get(
+            f"{base_url}/actions/runs?per_page=30"
+        )
+
+        runs = [
+            run for run in runs_data.get("workflow_runs", [])
+            if run.get("name") == "BugFlow CI"
+            and run.get("head_branch") == branch
+        ]
+
+        runs = runs[:10]
+        latest_jobs = []
+        latest_commit_message = ""
+
+        if runs:
+            latest_run = runs[0]
+
+            jobs_data = github_api_get(
+                f"{base_url}/actions/runs/"
+                f"{latest_run['id']}/jobs"
+            )
+
+            latest_jobs = [
+                {
+                    "name": job.get("name"),
+                    "status": job.get("status"),
+                    "conclusion": job.get("conclusion"),
+                    "steps": job.get("steps", [])
+                }
+                for job in jobs_data.get("jobs", [])
+            ]
+
+            commit_data = github_api_get(
+                f"{base_url}/commits/{latest_run['head_sha']}"
+            )
+
+            latest_commit_message = (
+                commit_data.get("commit", {})
+                .get("message", "")
+            )
+
+        return jsonify({
+            "connected": True,
+            "repository": {
+                "owner": owner,
+                "name": name,
+                "url": repo_url,
+                "default_branch": branch
+            },
+            "workflow_runs": runs,
+            "latest_jobs": latest_jobs,
+            "latest_commit_message": latest_commit_message
+        })
+
+    except (ValueError, RuntimeError) as error:
+        return jsonify({"message": str(error)}), 502
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not retrieve GitHub Actions information."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+@app.route(
+    "/api/projects/<int:project_id>/github/actions/sync",
+    methods=["POST"]
+)
+@jwt_required()
+def sync_github_actions_result(project_id):
+
+    user_id = current_user_id()
+    role = get_jwt().get("role")
+    data = request.get_json(silent=True) or {}
+
+    try:
+        run_id = int(data.get("run_id"))
+        if run_id <= 0:
+            raise ValueError
+    except (ValueError, TypeError):
+        return jsonify({"message": "Invalid workflow run ID."}), 400
+
+    connection = None
+
+    try:
+        connection = get_db_connection()
+
+        with connection:
+            with connection.cursor() as cursor:
+
+                if not can_access_project(
+                    cursor, project_id, user_id, role
+                ):
+                    return jsonify({
+                        "message": "You cannot access this project."
+                    }), 403
+
+                cursor.execute(
+                    """
+                    SELECT repository_owner, repository_name,
+                           default_branch
+                    FROM public.project_github_repositories
+                    WHERE project_id = %s
+                    """,
+                    (project_id,)
+                )
+
+                repo = cursor.fetchone()
+
+                if repo is None:
+                    return jsonify({
+                        "message": "Connect a GitHub repository first."
+                    }), 404
+
+                owner, name, branch = repo
+
+                base_url = (
+                    f"https://api.github.com/repos/{owner}/{name}"
+                )
+
+                run = github_api_get(
+                    f"{base_url}/actions/runs/{run_id}"
+                )
+
+                if (
+                    run.get("name") != "BugFlow CI"
+                    or run.get("head_branch") != branch
+                ):
+                    return jsonify({
+                        "message": "This is not a BugFlow CI run on the default branch."
+                    }), 400
+
+                if (
+                    run.get("status") != "completed"
+                    or run.get("conclusion") not in ("success", "failure")
+                ):
+                    return jsonify({
+                        "message": "The workflow has not completed successfully or with failure."
+                    }), 409
+
+                commit = github_api_get(
+                    f"{base_url}/commits/{run['head_sha']}"
+                )
+
+                message = (
+                    commit.get("commit", {}).get("message", "")
+                )
+
+                issue_ids = {
+                    int(value)
+                    for value in re.findall(
+                        r"\bBUG0*(\d+)\b",
+                        message,
+                        flags=re.IGNORECASE
+                    )
+                    if int(value) > 0
+                }
+
+                if not issue_ids:
+                    return jsonify({
+                        "message": "No BUG issue reference was found in the commit message."
+                    }), 200
+
+                conclusion = run["conclusion"]
+                marker = f"[github-run:{run_id}]"
+
+                updated = []
+                unchanged = []
+                already_processed = []
+
+                for issue_id in issue_ids:
+
+                    cursor.execute(
+                        """
+                        SELECT i.issue_id, ws.state_name
+                        FROM public.issues i
+                        JOIN public.workflow_states ws
+                          ON ws.state_id = i.state_id
+                        WHERE i.issue_id = %s
+                          AND i.project_id = %s
+                        """,
+                        (issue_id, project_id)
+                    )
+
+                    issue = cursor.fetchone()
+
+                    if issue is None:
+                        continue
+
+                    cursor.execute(
+                        """
+                        SELECT 1
+                        FROM public.issue_activities
+                        WHERE issue_id = %s
+                          AND description LIKE %s
+                        LIMIT 1
+                        """,
+                        (issue_id, f"%{marker}%")
+                    )
+
+                    if cursor.fetchone():
+                        already_processed.append(issue_id)
+                        continue
+
+                    old_status = issue[1]
+                    new_status = old_status
+
+                    if (
+                        conclusion == "success"
+                        and old_status == "In Progress"
+                    ):
+                        cursor.execute(
+                            """
+                            SELECT state_id
+                            FROM public.workflow_states
+                            WHERE state_name = 'Testing'
+                            """
+                        )
+
+                        testing_state = cursor.fetchone()
+
+                        if testing_state is None:
+                            return jsonify({
+                                "message": "Testing workflow state is missing."
+                            }), 500
+
+                        cursor.execute(
+                            """
+                            UPDATE public.issues
+                            SET state_id = %s,
+                                updated_at = CURRENT_TIMESTAMP
+                            WHERE issue_id = %s
+                            """,
+                            (testing_state[0], issue_id)
+                        )
+
+                        new_status = "Testing"
+                        updated.append(issue_id)
+
+                    else:
+                        unchanged.append(issue_id)
+
+                    description = (
+                        f"{marker} GitHub Actions run "
+                        f"#{run.get('run_number')} concluded "
+                        f"{conclusion}. Issue status: "
+                        f"{old_status} -> {new_status}."
+                    )
+
+                    add_issue_activity(
+                        cursor,
+                        issue_id,
+                        user_id,
+                        "ci_cd",
+                        description
+                    )
+
+        return jsonify({
+            "message": "CI/CD result synchronization completed.",
+            "run_id": run_id,
+            "conclusion": conclusion,
+            "updated_issues": updated,
+            "unchanged_issues": unchanged,
+            "already_processed": already_processed
+        })
+
+    except (ValueError, RuntimeError) as error:
+        return jsonify({"message": str(error)}), 502
+
+    except psycopg2.Error:
+        return safe_db_error(
+            "Could not synchronize the CI/CD result."
+        )
+
+    finally:
+        if connection is not None:
+            connection.close()
 
 if __name__ == "__main__":
     app.run(debug=True)
